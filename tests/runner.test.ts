@@ -28,7 +28,13 @@ await test('short and tall cacti are clearable through max speed, counted once b
 		lastMinute = 0;
 	for (let i = 0; i < 50000 && !game.finished; i++) {
 		const target = game.cacti.find((cactus) => !cactus.scored)!;
-		if (game.score < 80 && target.x < 120 + game.speed * 0.33 && target.x > 145) game.jump();
+		if (
+			game.score < 80 &&
+			game.height === 0 &&
+			target.x < 120 + game.speed * 0.33 &&
+			target.x > 145
+		)
+			game.jump();
 		game.step();
 		if (target.scored) {
 			if (i < 7200) firstMinute++;
@@ -50,18 +56,23 @@ await test('scenery is repeatable for a seed and varies between seeds', () => {
 	assert.notDeepEqual(desertScene(9).mesas, desertScene(10).mesas);
 });
 
-await test('inputs during a jump do not extend it or queue another on landing', () => {
-	const a = new Runner(3),
-		b = new Runner(3);
-	assert.ok(a.jump() && b.jump());
+await test('one midair boost reverses descent; landing restores both jumps', () => {
+	const game = new Runner(3);
+	assert.ok(game.jump());
+	while (game.velocity > 0) game.step();
+	const apex = game.height;
+	assert.ok(game.jump());
+	game.step();
+	assert.ok(game.height > apex);
 	do {
-		assert.equal(b.jump(), false);
-		a.step();
-		b.step();
-		assert.equal(a.height, b.height);
-	} while (a.height > 0);
-	b.step();
-	assert.equal(b.height, 0);
+		assert.equal(game.jump(), false);
+		game.step();
+	} while (game.height > 0);
+	game.step();
+	assert.equal(game.height, 0);
+	assert.ok(game.jump());
+	game.step();
+	assert.ok(game.jump());
 });
 
 await test('resolving a collision wins over a trailing-edge score on the same tick', () => {

@@ -12,8 +12,9 @@ Feature: Play and replay the desert runner
     When I tap the playfield
     Then the dinosaur jumps without requesting audio
     And the playfield fits the phone
+    And another tap in midair boosts the dinosaur
 
-  Scenario: Keys never extend a jump and hidden tabs do not advance
+  Scenario: A fresh keypress gives one midair jump and hidden tabs do not advance
     Given I open standalone Hop
     When I start a run
     And I hold Space and press Arrow Up in midair

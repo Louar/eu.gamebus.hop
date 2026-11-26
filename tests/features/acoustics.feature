@@ -20,6 +20,11 @@ Feature: Recognize acoustic onsets without microphone hardware
     When I resume microphone play
     Then the recalibrated dinosaur can jump to a new clap
 
+  Scenario: A distinct second clap boosts the airborne dinosaur
+    Given I start Hop with a controlled microphone
+    When the microphone plays a clap
+    Then a second clap in midair lifts the dinosaur above its normal jump
+
   Scenario: A finished run cannot deliver a stale clap to its replay
     Given I start Hop with a controlled microphone
     When I advance to a clap-mode collision

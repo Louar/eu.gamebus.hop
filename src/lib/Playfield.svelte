@@ -25,7 +25,7 @@
 	let elementHeight = $state(400);
 	// Scale both axes equally and leave enough headroom for the full jump arc.
 	const aspect = $derived(Math.max(1, elementWidth) / Math.max(1, elementHeight));
-	const width = $derived(Math.max(460, Math.min(860, elementWidth), 266 * aspect));
+	const width = $derived(Math.max(460, Math.min(860, elementWidth), 400 * aspect));
 	const height = $derived(width / aspect);
 	const top = $derived(baseline - height * 0.78);
 	function snapshot() {

@@ -21,6 +21,7 @@ export class Runner {
 	private seed: number;
 	private nextId = 1;
 	private ticks = 0;
+	private jumpsUsed = 0;
 
 	private get difficulty() {
 		return Math.min(1, (this.ticks * STEP) / 90);
@@ -51,7 +52,8 @@ export class Runner {
 	}
 
 	jump() {
-		if (this.finished || this.velocity !== 0 || this.height !== 0) return false;
+		if (this.finished || this.jumpsUsed >= 2) return false;
+		this.jumpsUsed++;
 		this.velocity = 515;
 		return true;
 	}
@@ -63,6 +65,7 @@ export class Runner {
 		this.distance += travel;
 		this.height = Math.max(0, this.height + this.velocity * STEP - 580 * STEP * STEP);
 		this.velocity = this.height === 0 ? 0 : this.velocity - 1160 * STEP;
+		if (this.height === 0) this.jumpsUsed = 0;
 		for (const cactus of this.cacti) cactus.x -= travel;
 
 		// Feet/body and snout have different clearances. Ignore the slender tail.

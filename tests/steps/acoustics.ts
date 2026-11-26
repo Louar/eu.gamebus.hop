@@ -161,6 +161,17 @@ async function newClap(page: Page) {
 }
 
 When('the microphone plays a clap', async ({ page }) => newClap(page));
+Then('a second clap in midair lifts the dinosaur above its normal jump', async ({ page }) => {
+	const audioTime = () => page.evaluate(() => window.micFixture.contexts[0].currentTime);
+	const rearmedAt = (await audioTime()) + 0.25;
+	await page.clock.runFor(320);
+	await expect.poll(audioTime).toBeGreaterThan(rearmedAt);
+	await newClap(page);
+	await page.clock.runFor(160);
+	expect(Number(await page.getByTestId('playfield').getAttribute('data-height'))).toBeGreaterThan(
+		120
+	);
+});
 Then('the dinosaur jumps', async ({ page }) => {
 	expect(Number(await page.getByTestId('playfield').getAttribute('data-height'))).toBeGreaterThan(
 		0

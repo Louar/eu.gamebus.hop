@@ -138,6 +138,12 @@ Then('the playfield fits the phone', async ({ page }) => {
 		)
 		.toBe(true);
 });
+Then('another tap in midair boosts the dinosaur', async ({ page }) => {
+	await page.clock.runFor(240);
+	await field(page).tap({ force: true });
+	await page.clock.runFor(240);
+	expect(await num(page, 'height')).toBeGreaterThan(120);
+});
 When('I hold Space and press Arrow Up in midair', async ({ page }) => {
 	await page.keyboard.down('Space');
 	await page.clock.runFor(128);
@@ -146,7 +152,9 @@ When('I hold Space and press Arrow Up in midair', async ({ page }) => {
 	await page.keyboard.down('Space');
 });
 Then('the dinosaur lands without another jump', async ({ page }) => {
-	await page.clock.runFor(900);
+	await page.clock.runFor(400);
+	expect(await num(page, 'height')).toBeGreaterThan(120); // above the single-jump apex
+	await page.clock.runFor(800);
 	await grounded(page);
 	await page.keyboard.down('Space');
 	await page.clock.runFor(64);
