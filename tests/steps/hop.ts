@@ -1,0 +1,331 @@
+import { expect, type Frame, type Page } from '@playwright/test';
+import { createBdd } from 'playwright-bdd';
+
+const { Given, When, Then } = createBdd();
+const hostURL = 'http://127.0.0.1:4280/';
+const now = Date.parse('2026-12-01T00:00:00Z');
+type Envelope = { type: string; data: unknown; requestId?: string };
+type Write = {
+	type: string;
+	requestId: string;
+	data: { template: string; properties: unknown[]; id?: string };
+};
+type Fixture = typeof window & { writes: Write[]; mediaRequests: number };
+const game = (page: Page): Frame =>
+	page.frames().find((f) => f.name() === 'hop') ?? page.mainFrame();
+const id = (page: Page, key: string) => game(page).getByTestId(key);
+const field = (page: Page) => id(page, 'playfield');
+const task = (inputMode: string) => ({
+	type: 'TASK',
+	data: {
+		id: 'desert',
+		configuration: { inputMode },
+		activityTemplates: [{ slug: 'showcase-run' }]
+	}
+});
+const collection = (data: unknown) => ({ type: 'INPUT_COLLECTIONS', data });
+const clap = collection({ hop: { settings: { inputMode: 'clap' } } });
+const writes = (p: Page) => p.evaluate(() => (window as Fixture).writes);
+
+async function prepare(page: Page, mockDenial = true) {
+	await page.clock.install({ time: now - 60000 });
+	await page.clock.pauseAt(now);
+	if (mockDenial)
+		await page.addInitScript(() => {
+			(window as Fixture).mediaRequests = 0;
+			Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+				value: () => {
+					(window as Fixture).mediaRequests++;
+					return Promise.reject(new DOMException('Denied', 'NotAllowedError'));
+				}
+			});
+		});
+}
+
+async function embed(page: Page, base: string, packets: Envelope[], delegate = true) {
+	await prepare(page, delegate);
+	await page.goto(hostURL);
+	await page.evaluate(
+		({ src, packets, delegate }) => {
+			const child = document.createElement('iframe');
+			child.name = 'hop';
+			child.width = '390';
+			child.height = '750';
+			if (delegate) child.allow = 'microphone';
+			const origin = new URL(src).origin;
+			(window as Fixture).writes = [];
+			window.addEventListener('message', ({ data, origin: from, source }: MessageEvent<Write>) => {
+				if (from !== origin || source !== child.contentWindow) return;
+				if (data.type === 'IFRAME_READY')
+					packets.forEach((p) => child.contentWindow!.postMessage(p, origin));
+				if (['ACTIVITY', 'SILENT_ACTIVITY'].includes(data.type))
+					(window as Fixture).writes.push(data);
+			});
+			child.src = src;
+			document.body.append(child);
+		},
+		{ src: new URL('?seed=42&inputMode=clap', base).href, packets, delegate }
+	);
+	await expect(page.frameLocator('iframe').getByTestId('play')).toBeEnabled();
+}
+
+async function send(page: Page, packet: Envelope) {
+	await page.evaluate((packet) => {
+		const child = document.querySelector('iframe')!;
+		child.contentWindow!.postMessage(packet, new URL(child.src).origin);
+	}, packet);
+}
+
+const start = async (page: Page) => {
+	await id(page, 'play').click({ force: true });
+};
+const grounded = async (page: Page) => {
+	await expect(field(page)).toHaveAttribute('data-height', /^0(?:\.0+)?$/);
+};
+const num = async (page: Page, attr: string) =>
+	Number(await field(page).getAttribute(`data-${attr}`));
+
+Given('I open standalone Hop', async ({ page, baseURL }) => {
+	await prepare(page);
+	await page.goto(new URL('?seed=42', baseURL).href);
+	await expect(id(page, 'play')).toBeEnabled();
+});
+Given('I open the clap link on a phone', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await prepare(page);
+	await page.goto(new URL('?seed=42&inputMode=clap', baseURL).href);
+});
+Then('clap is selected but editable', async ({ page }) => {
+	await expect(id(page, 'mode')).toHaveValue('clap');
+	await expect(id(page, 'mode')).toBeEnabled();
+});
+When('I choose tap and start', async ({ page }) => {
+	await id(page, 'mode').selectOption('tap');
+	await start(page);
+});
+When('I start a run', async ({ page }) => start(page));
+Then('the dinosaur is grounded with zero points', async ({ page }) => {
+	await grounded(page);
+	await expect(id(page, 'score')).toContainText(/\b0\b/);
+});
+When('I tap the playfield', async ({ page }) => {
+	await field(page).tap({ force: true });
+	await page.clock.runFor(64);
+});
+Then('the dinosaur jumps without requesting audio', async ({ page }) => {
+	expect(await num(page, 'height')).toBeGreaterThan(0);
+	expect(await game(page).evaluate(() => (window as Fixture).mediaRequests)).toBe(0);
+});
+Then('the playfield fits the phone', async ({ page }) => {
+	const box = (await field(page).boundingBox())!;
+	expect(box.x).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width).toBeLessThanOrEqual(360);
+});
+When('I hold Space and press Arrow Up in midair', async ({ page }) => {
+	await page.keyboard.down('Space');
+	await page.clock.runFor(128);
+	expect(await num(page, 'height')).toBeGreaterThan(0);
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.down('Space');
+});
+Then('the dinosaur lands without another jump', async ({ page }) => {
+	await page.clock.runFor(900);
+	await grounded(page);
+	await page.keyboard.down('Space');
+	await page.clock.runFor(64);
+	await grounded(page);
+	await page.keyboard.up('Space');
+});
+const savedX = new WeakMap<Page, number>();
+async function hidden(page: Page, value: boolean) {
+	await game(page).evaluate((hidden) => {
+		Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+		Object.defineProperty(document, 'visibilityState', {
+			configurable: true,
+			value: hidden ? 'hidden' : 'visible'
+		});
+		document.dispatchEvent(new Event('visibilitychange'));
+	}, value);
+}
+When('I hide the game for ten seconds', async ({ page }) => {
+	savedX.set(page, await num(page, 'next-x'));
+	await hidden(page, true);
+	await page.clock.runFor(10000);
+});
+Then('it resumes at the same obstacle', async ({ page }) => {
+	await hidden(page, false);
+	expect(await num(page, 'next-x')).toBe(savedX.get(page));
+});
+When('I let the next cactus hit me', async ({ page }) => {
+	await page.clock.runFor(6000);
+	await expect(id(page, 'last-run')).toBeVisible();
+});
+Then('the result is {int} and replay has focus', async ({ page }, score: number) => {
+	await expect(id(page, 'last-run')).toContainText(new RegExp(`\\b${score}\\b`));
+	await expect(id(page, 'play')).toBeFocused();
+});
+Then('microphone denial offers retry', async ({ page }) => {
+	await expect(id(page, 'mic-error')).toBeVisible();
+	await expect(id(page, 'play')).toHaveAccessibleName(/retry/i);
+});
+When('I select Dutch', async ({ page }) => {
+	await game(page).getByRole('combobox', { name: 'Language' }).selectOption('nl');
+});
+Then('play and the page language are Dutch', async ({ page }) => {
+	await expect(game(page).locator('html')).toHaveAttribute('lang', 'nl');
+	await expect(id(page, 'play')).toHaveAccessibleName(/speel|spelen/i);
+});
+Given(
+	'the host supplies a tap task {word} clap collections',
+	async ({ page, baseURL }, order: string) => {
+		await embed(page, baseURL!, order === 'before' ? [task('tap'), clap] : [clap, task('tap')]);
+	}
+);
+Then('tap is locked', async ({ page }) => {
+	await expect(id(page, 'active-mode')).toContainText(/tap/i);
+	await expect(id(page, 'mode')).toHaveCount(0);
+});
+Given('the host locks clap without delegating the microphone', async ({ page, baseURL }) => {
+	await embed(page, baseURL!, [task('clap'), collection({})], false);
+	expect(
+		await game(page).evaluate(() =>
+			(
+				document as Document & { featurePolicy: { allowsFeature: (name: string) => boolean } }
+			).featurePolicy.allowsFeature('microphone')
+		)
+	).toBe(false);
+});
+Then('the mode picker is absent', async ({ page }) => {
+	await expect(id(page, 'mode')).toHaveCount(0);
+});
+Given('a GameBus page sends invalid settings for a clap link', async ({ page, baseURL }) =>
+	embed(page, baseURL!, [collection({ hop: { settings: { inputMode: 'dance' } } })])
+);
+Then('the mode warning is visible', async ({ page }) => {
+	await expect(
+		game(page).getByText(/invalid|unsupported|unrecogni|unknown|not supported/i)
+	).toBeVisible();
+});
+Given('a GameBus page sends only a roster and accepted scores', async ({ page, baseURL }) => {
+	const roster = ['Sam', 'Noor', 'Bo', 'Alex'].map((name, i) => ({ id: i + 1, name }));
+	const runs = [
+		[1, 4],
+		[1, 9],
+		[1, 6],
+		[2, 9],
+		[3, 0],
+		[99, 100]
+	].map(([participantId, obstacleCount]) => ({ participantId, waveId: 'W', obstacleCount }));
+	runs.push({ participantId: 4, waveId: 'old', obstacleCount: 100 });
+	await embed(page, baseURL!, [
+		collection({ gameStandings: { roster, scores: { waveId: 'W', runs } } })
+	]);
+});
+Then('Noor and Sam tie on nine, Bo has zero and Alex is unplayed', async ({ page }) => {
+	const board = id(page, 'standings');
+	const rows = board.locator('tbody tr, li');
+	await expect(rows).toHaveCount(4);
+	for (const [i, pattern] of [/1.*Noor.*9/s, /1.*Sam.*9/s, /3.*Bo.*0/s, /—.*Alex.*—/s].entries())
+		await expect(rows.nth(i)).toContainText(pattern);
+});
+Then('no countdown is shown', async ({ page }) => {
+	await expect(id(page, 'countdown')).toHaveCount(0);
+});
+When('the host sends an empty roster', async ({ page }) =>
+	send(page, collection({ gameStandings: { rows: [] } }))
+);
+Then('the empty standings are visible', async ({ page }) => {
+	await expect(id(page, 'standings')).toBeVisible();
+	await expect(id(page, 'standings')).toContainText(/no |empty/i);
+});
+const wave = (sec: number) =>
+	collection({ showcaseWave: { current: { end: new Date(now + sec * 1000).toISOString() } } });
+Given('a GameBus page sends only a wave deadline', async ({ page, baseURL }) => {
+	await embed(page, baseURL!, [wave(45)]);
+	await id(page, 'mode').selectOption('tap');
+});
+Then('only the countdown is visible', async ({ page }) => {
+	await expect(id(page, 'countdown')).toContainText('45');
+	await expect(id(page, 'standings')).toHaveCount(0);
+});
+When('the host extends the deadline', async ({ page }) => send(page, wave(75)));
+Then('the countdown shows the revised time', async ({ page }) => {
+	await expect(id(page, 'countdown')).toContainText(/15/);
+});
+When('the wave expires during the run', async ({ page }) => {
+	await page.clock.setSystemTime(now + 76000);
+	await page.clock.runFor(1000);
+	await expect(field(page)).toBeVisible();
+});
+When('the host clears collections', async ({ page }) => send(page, collection({})));
+When('I clear {int} cacti', async ({ page }, count: number) => {
+	for (let i = 0; i < count; i++) {
+		const distance = await num(page, 'next-x');
+		const speed = await num(page, 'speed');
+		await page.clock.runFor(Math.max(0, Math.round(1000 * ((distance - 120) / speed - 0.32))));
+		await page.keyboard.press(i % 2 ? 'ArrowUp' : 'Space');
+		await page.clock.runFor(850);
+		await expect(id(page, 'score')).toContainText(new RegExp(`\\b${i + 1}\\b`));
+	}
+});
+Then('GameBus has received {int} creates', async ({ page }, n: number) => {
+	await expect.poll(() => writes(page)).toHaveLength(n);
+});
+Then('the host receives a create for {int}', async ({ page }, score: number) => {
+	const last = (await writes(page)).at(-1)!;
+	expect(last.type).toBe('SILENT_ACTIVITY');
+	expect(last.requestId).toBeTruthy();
+	expect(last.data.id).toBeUndefined();
+	expect(last.data.template).toBe('showcase-run');
+	expect(last.data.properties).toContainEqual({ template: 'obstacleCount', obj: { value: score } });
+});
+When('the host pushes refreshed standings while I am playing', async ({ page }) => {
+	await send(
+		page,
+		collection({
+			gameStandings: { rows: [{ participantId: 1, displayName: 'Accepted player', bestScore: 4 }] }
+		})
+	);
+});
+Then('the refreshed standings are visible', async ({ page }) => {
+	await expect(id(page, 'standings')).toContainText(/Accepted player.*4/s);
+});
+const receipt = (write: Write, success: boolean) => ({
+	type: 'ACTIVITY_RESULT',
+	requestId: write.requestId,
+	data: {
+		operation: 'create',
+		success,
+		...(success ? { id: 'b5345f54-f3b3-4a25-90b5-6ab9081d789a' } : { message: 'Rejected' })
+	}
+});
+When('the host rejects the newest write and acknowledges the oldest twice', async ({ page }) => {
+	const [a, b] = await writes(page);
+	expect(a.requestId).not.toBe(b.requestId);
+	await send(page, receipt(b, false));
+	await send(page, receipt(a, true));
+	await send(page, receipt(a, true));
+});
+When('the host acknowledges the first run', async ({ page }) => {
+	await send(page, receipt((await writes(page))[0], true));
+});
+Then('the previous result and standings stay visible in Dutch', async ({ page }) => {
+	await expect(id(page, 'last-run')).toContainText('Vorige ronde');
+	await expect(id(page, 'standings')).toContainText('Ranglijst');
+	await expect(id(page, 'standings')).toContainText(/Accepted player.*4/s);
+});
+When('the host acknowledges after timeout', async ({ page }) => {
+	await page.clock.fastForward(120000);
+	await send(page, receipt((await writes(page))[0], true));
+});
+When('a sibling on the trusted origin sends a clap task', async ({ page }) => {
+	await page.evaluate((packet) => {
+		const sibling = document.createElement('iframe');
+		document.body.append(sibling);
+		sibling.contentDocument!.open();
+		sibling.contentDocument!.write(
+			`<script>parent.frames.hop.postMessage(${JSON.stringify(packet)},${JSON.stringify(new URL(document.querySelector('iframe')!.src).origin)})</script>`
+		);
+		sibling.contentDocument!.close();
+	}, task('clap'));
+});

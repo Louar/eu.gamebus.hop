@@ -7,3 +7,15 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# External skill, generated registry sources and the supplied implementation brief
+.agents/
+.github/skills/
+.github/agents/
+skills-lock.json
+hop-codex-brief.md
+project.inlang/.lix/
+project.inlang/.meta.json
+project.inlang/README.md
+src/lib/components/ui/
+src/lib/utils.ts

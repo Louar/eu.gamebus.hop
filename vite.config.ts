@@ -13,10 +13,12 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
+			paths: { base: (process.env.BASE_PATH ?? '') as '' | `/${string}`, relative: false },
 			adapter: adapter()
 		}),
 
 		paraglideVitePlugin({
+			strategy: ['cookie', 'baseLocale'],
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
 			emitTsDeclarations: true

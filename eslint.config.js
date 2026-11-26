@@ -9,6 +9,7 @@ import ts from 'typescript-eslint';
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
+	{ ignores: ['.agents/**'] },
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
 	ts.configs.recommendedTypeChecked,
@@ -36,9 +37,10 @@ export default defineConfig(
 			}
 		}
 	},
+	{ files: ['scripts/*.mjs', 'static/audio/*.js'], extends: [ts.configs.disableTypeChecked] },
+	// Registry buttons accept external URLs as well as resolved application paths.
 	{
-		// Override or add rule settings here, such as:
-		// 'svelte/button-has-type': 'error'
-		rules: {}
+		files: ['src/lib/components/ui/button/button.svelte'],
+		rules: { 'svelte/no-navigation-without-resolve': 'off' }
 	}
 );

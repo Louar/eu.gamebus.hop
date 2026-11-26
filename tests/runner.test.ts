@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fixedClock, Runner } from '../src/lib/runner.ts';
+
+await test('seeds reproduce obstacles, and a first collision freezes zero', () => {
+	const game = new Runner(42);
+	const original = new Runner(42);
+	assert.deepEqual(game, original);
+	for (let i = 0; i < 180; i++) game.step();
+	assert.equal(game.finished, false, 'at least 1.5 s to react');
+	for (let i = 0; i < 200; i++) game.step();
+	assert.equal(game.finished, true);
+	const { distance } = game;
+	assert.equal(game.jump(), false);
+	game.step();
+	assert.equal(game.score, 0);
+	assert.equal(game.distance, distance);
+	assert.deepEqual(new Runner(42), original);
+});
+
+await test('short and tall cacti are clearable through max speed, counted once by identity', () => {
+	const game = new Runner(12345678);
+	const cleared = new Set<number>();
+	const heights = new Set<number>();
+	for (let i = 0; i < 50000 && !game.finished; i++) {
+		const target = game.cacti.find((cactus) => !cactus.scored)!;
+		if (game.score < 80 && target.x < 120 + game.speed * 0.33 && target.x > 145) game.jump();
+		game.step();
+		if (target.scored) {
+			cleared.add(target.id);
+			heights.add(target.height);
+		}
+		assert.equal(game.score, cleared.size);
+	}
+	assert.equal(game.finished, true);
+	assert.equal(game.score, 80);
+	assert.equal(game.speed, 360);
+	assert.ok(Math.min(...heights) <= 28 && Math.max(...heights) >= 56);
+});
+
+await test('inputs during a jump do not extend it or queue another on landing', () => {
+	const a = new Runner(3),
+		b = new Runner(3);
+	assert.ok(a.jump() && b.jump());
+	do {
+		assert.equal(b.jump(), false);
+		a.step();
+		b.step();
+		assert.equal(a.height, b.height);
+	} while (a.height > 0);
+	b.step();
+	assert.equal(b.height, 0);
+});
+
+await test('resolving a collision wins over a trailing-edge score on the same tick', () => {
+	const game = new Runner(42);
+	game.cacti = [
+		{ id: 1, x: 75, width: 20, height: 26, scored: false },
+		{ id: 2, x: 125, width: 20, height: 57, scored: false }
+	];
+	game.step();
+	assert.equal(game.finished, true);
+	assert.equal(game.score, 0);
+});
+
+await test('fixed-step timing agrees at 30 and 144 Hz and ignores time spent paused', () => {
+	const simulate = (hz: number) => {
+		const game = new Runner(7);
+		const advance = fixedClock(() => game.step());
+		for (let i = 0; i <= hz; i++) advance((1000 * i) / hz);
+		const before = game.distance;
+		const resume = fixedClock(() => game.step());
+		resume(60000);
+		assert.equal(game.distance, before);
+		resume(60025);
+		assert.ok(game.distance > before);
+		return game;
+	};
+	assert.deepEqual(simulate(30), simulate(144));
+});
