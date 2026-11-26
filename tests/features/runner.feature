@@ -1,4 +1,9 @@
 Feature: Play and replay the desert runner
+  Scenario: The desert scrolls opposite the obstacles
+    Given I open standalone Hop
+    When I start a run
+    Then the backdrop drifts right as the first cactus moves left
+
   Scenario: Choose a mode and play on a phone
     Given I open the clap link on a phone
     Then clap is selected but editable

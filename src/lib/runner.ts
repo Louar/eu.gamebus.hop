@@ -1,6 +1,6 @@
 /** World units and seconds; the renderer never feeds geometry back into the simulation. */
 export const STEP = 1 / 120;
-const MAX_SPEED = 360;
+const MAX_SPEED = 400;
 const LEFT_FOOT = 94;
 
 export interface Cactus {
@@ -20,6 +20,11 @@ export class Runner {
 	cacti: Cactus[] = [];
 	private seed: number;
 	private nextId = 1;
+	private ticks = 0;
+
+	private get difficulty() {
+		return Math.min(1, (this.ticks * STEP) / 90);
+	}
 
 	constructor(seed = Math.random() * 0x100000000) {
 		this.seed = seed >>> 0;
@@ -27,7 +32,7 @@ export class Runner {
 	}
 
 	get speed() {
-		return Math.min(MAX_SPEED, 235 + 4 * this.score);
+		return 235 + (MAX_SPEED - 235) * this.difficulty;
 	}
 
 	private random() {
@@ -54,13 +59,14 @@ export class Runner {
 	step() {
 		if (this.finished) return;
 		const travel = this.speed * STEP;
+		this.ticks++;
 		this.distance += travel;
 		this.height = Math.max(0, this.height + this.velocity * STEP - 580 * STEP * STEP);
 		this.velocity = this.height === 0 ? 0 : this.velocity - 1160 * STEP;
 		for (const cactus of this.cacti) cactus.x -= travel;
 
 		// Feet/body and snout have different clearances. Ignore the slender tail.
-		// At top speed the step covers just 3 units versus a minimum cactus width of 20.
+		// Even at top speed a step covers less than 4 units; the narrowest cactus is 20.
 		for (const { x, height, width } of this.cacti) {
 			const right = x + width;
 			if (
@@ -78,9 +84,15 @@ export class Runner {
 			}
 		}
 		const last = this.cacti[this.cacti.length - 1];
-		// At least 1.4 seconds between trailing and leading edges even at max speed;
-		// a complete jump takes 0.89 seconds, leaving room to land and react.
-		if (last.x < 860) this.add(last.x + last.width + MAX_SPEED * (1.4 + this.random() * 0.55));
+		if (last.x < 860) {
+			// Late runs mix short gaps with occasional breathing room. At maximum speed
+			// the shortest gap is 1.25s, longer than a full 0.89s jump plus clap recovery.
+			const close = this.random() < 0.72 * this.difficulty;
+			const gap = close
+				? 1.25 + this.random() * 0.12
+				: 1.8 - 0.25 * this.difficulty + this.random() * 0.48;
+			this.add(last.x + last.width + MAX_SPEED * gap);
+		}
 		if (this.cacti[0].x < -60) this.cacti.shift();
 	}
 }

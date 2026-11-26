@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { Runner, fixedClock } from './runner';
-	import desert from './assets/desert.jpg';
+	import { desertScene, TILE } from './scenery';
 	import run from './assets/dino-run.svg';
 	import stride from './assets/dino-stride.svg';
 	import leap from './assets/dino-jump.svg';
@@ -17,6 +17,8 @@
 	}
 	let { mode, label, paused = false, seed, onscore, onfinish }: Props = $props();
 	const game = new Runner(untrack(() => seed));
+	const scene = desertScene(untrack(() => seed));
+	const uid = $props.id();
 	const baseline = 234;
 	let hidden = $state(typeof document !== 'undefined' && document.hidden);
 	let elementWidth = $state(720);
@@ -35,6 +37,7 @@
 		};
 	}
 	let frame = $state.raw(snapshot());
+	const drift = $derived(prefersReducedMotion.current ? 0 : frame.distance);
 	const pose = $derived(
 		frame.height > 0
 			? leap
@@ -94,16 +97,45 @@
 		onpointerdown={pointer}
 		viewBox={`0 ${top} ${width} ${height}`}
 	>
-		<rect {width} y={top} {height} fill="#ffe5af" />
-		<!-- Keep the background cacti pale and safely above the foreground trail. -->
-		<image
-			href={desert}
-			{width}
-			y={top}
-			height={222 - top}
-			preserveAspectRatio="xMidYMax slice"
-			opacity=".78"
-		/>
+		<defs>
+			<linearGradient id="{uid}-sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
+				<stop stop-color="#95cedd" /><stop offset=".72" stop-color="#f8dfb4" /><stop
+					offset="1"
+					stop-color="#ffe8b8"
+				/>
+			</linearGradient>
+			<pattern
+				id="{uid}-ridge"
+				patternUnits="userSpaceOnUse"
+				width={TILE}
+				height="150"
+				x={(drift * 0.08) % TILE}
+				y="65"
+				viewBox={`0 0 ${TILE} 150`}
+			>
+				<path d={scene.ridge} fill="#d3ada0" />
+			</pattern>
+			<pattern
+				id="{uid}-mesas"
+				patternUnits="userSpaceOnUse"
+				width={TILE}
+				height="140"
+				x={(drift * 0.22) % TILE}
+				y="82"
+				viewBox={`0 0 ${TILE} 140`}
+			>
+				{#each scene.mesas as mesa (mesa.silhouette)}
+					<path d={mesa.silhouette} fill="#d79570" /><path d={mesa.face} fill="#bd805f" /><path
+						d={mesa.ledge}
+						fill="#e8b18a"
+					/>
+				{/each}
+			</pattern>
+		</defs>
+		<rect {width} y={top} height={234 - top} fill={`url(#${uid}-sky)`} />
+		<circle cx={width * scene.sun} cy={top + (200 - top) * 0.35} r="19" fill="#fff2cc" />
+		<rect {width} y="65" height="150" fill={`url(#${uid}-ridge)`} />
+		<rect {width} y="82" height="140" fill={`url(#${uid}-mesas)`} />
 		<path
 			d={`M0 212 Q${width * 0.24} 207 ${width * 0.5} 214 T${width} 211 V266 H0Z`}
 			fill="#f4cc88"

@@ -104,6 +104,17 @@ When('I choose tap and start', async ({ page }) => {
 	await start(page);
 });
 When('I start a run', async ({ page }) => start(page));
+Then('the backdrop drifts right as the first cactus moves left', async ({ page }) => {
+	const ridge = field(page).locator('pattern').first();
+	const before = Number(await ridge.getAttribute('x'));
+	const cactus = await num(page, 'next-x');
+	await page.clock.runFor(320);
+	expect(Number(await ridge.getAttribute('x'))).toBeGreaterThan(before);
+	expect(await num(page, 'next-x')).toBeLessThan(cactus);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.clock.runFor(320);
+	await expect(ridge).toHaveAttribute('x', '0');
+});
 Then('the dinosaur is grounded with zero points', async ({ page }) => {
 	await grounded(page);
 	await expect(id(page, 'score')).toContainText(/\b0\b/);
