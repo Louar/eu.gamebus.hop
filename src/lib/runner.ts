@@ -41,14 +41,17 @@ export class Runner {
 		return this.seed / 0x100000000;
 	}
 
-	private add(x: number) {
-		this.cacti.push({
+	private add(x: number, giant = false) {
+		const cactus = {
 			id: this.nextId++,
 			x,
-			height: 26 + Math.floor(this.random() * 32),
-			width: 20 + Math.floor(this.random() * 14),
+			// A single jump peaks at 114 units; even the shortest giant needs a boost.
+			height: (giant ? 138 : 26) + Math.floor(this.random() * 32),
+			width: (giant ? 35 : 20) + Math.floor(this.random() * 14),
 			scored: false
-		});
+		};
+		this.cacti.push(cactus);
+		return cactus;
 	}
 
 	jump() {
@@ -94,7 +97,17 @@ export class Runner {
 			const gap = close
 				? 1.25 + this.random() * 0.12
 				: 1.8 - 0.25 * this.difficulty + this.random() * 0.48;
-			this.add(last.x + last.width + MAX_SPEED * gap);
+			const challenge = this.ticks * STEP >= 12 && this.random() < 0.2 + 0.35 * this.difficulty;
+			const giant = challenge && this.random() < 0.5;
+			// Reserve a longer approach for a double jump, even after the previous group.
+			const first = this.add(
+				last.x + last.width + MAX_SPEED * (challenge ? Math.max(gap, 1.75) : gap),
+				giant
+			);
+			if (challenge && !giant) {
+				// Two short cacti in one crossing, each with its own hitbox and point.
+				this.add(first.x + first.width + 32 + Math.floor(this.random() * 24));
+			}
 		}
 		if (this.cacti[0].x < -60) this.cacti.shift();
 	}

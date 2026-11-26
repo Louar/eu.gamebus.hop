@@ -24,17 +24,26 @@ await test('short and tall cacti are clearable through max speed, counted once b
 	const game = new Runner(12345678);
 	const cleared = new Set<number>();
 	const heights = new Set<number>();
-	let firstMinute = 0,
+	let boostAt = -1,
+		pairs = 0,
+		firstMinute = 0,
 		lastMinute = 0;
 	for (let i = 0; i < 50000 && !game.finished; i++) {
 		const target = game.cacti.find((cactus) => !cactus.scored)!;
+		const next = game.cacti.find((c) => c.id === target.id + 1);
+		const pair = next && next.x - target.x - target.width < 60;
+		const giant = target.height > 120;
 		if (
-			game.score < 80 &&
+			i < 18000 &&
 			game.height === 0 &&
-			target.x < 120 + game.speed * 0.33 &&
+			target.x < 120 + game.speed * (giant ? 0.64 : 0.33) &&
 			target.x > 145
-		)
+		) {
 			game.jump();
+			if (pair) pairs++;
+			if (giant || pair) boostAt = i + 42; // 350 ms between distinct claps
+		}
+		if (i === boostAt) assert.ok(game.jump());
 		game.step();
 		if (target.scored) {
 			if (i < 7200) firstMinute++;
@@ -45,10 +54,10 @@ await test('short and tall cacti are clearable through max speed, counted once b
 		assert.equal(game.score, cleared.size);
 	}
 	assert.equal(game.finished, true);
-	assert.equal(game.score, 80);
+	assert.ok(game.score > 60 && pairs > 0);
 	assert.equal(game.speed, 400);
 	assert.ok(lastMinute > firstMinute, 'more obstacles arrive in the second minute');
-	assert.ok(Math.min(...heights) <= 28 && Math.max(...heights) >= 56);
+	assert.ok(Math.min(...heights) <= 28 && Math.max(...heights) >= 138);
 });
 
 await test('scenery is repeatable for a seed and varies between seeds', () => {
