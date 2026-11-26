@@ -13,6 +13,8 @@ Hop plays standalone without contacting GameBus. In an embed, Core supplies conf
 
 ## Page and task setup
 
+During a run, the playfield fills the browser viewport or the containing iframe. Hop does not request browser fullscreen or require fullscreen permission.
+
 Replace example hosts and UUID placeholders with registered values. Configure optional input collections as described below, then link their IDs. For a Core external page (`POST /api/pages`):
 
 ```json

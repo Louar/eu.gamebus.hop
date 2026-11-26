@@ -20,7 +20,12 @@
 	const baseline = 234;
 	let hidden = $state(typeof document !== 'undefined' && document.hidden);
 	let elementWidth = $state(720);
-	const width = $derived(Math.max(460, Math.min(860, elementWidth)));
+	let elementHeight = $state(400);
+	// Scale both axes equally and leave enough headroom for the full jump arc.
+	const aspect = $derived(Math.max(1, elementWidth) / Math.max(1, elementHeight));
+	const width = $derived(Math.max(460, Math.min(860, elementWidth), 266 * aspect));
+	const height = $derived(width / aspect);
+	const top = $derived(baseline - height * 0.78);
 	function snapshot() {
 		return {
 			height: game.height,
@@ -78,7 +83,7 @@
 <svelte:window onkeydown={key} />
 <svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 
-<div class="field" bind:clientWidth={elementWidth}>
+<div class="field" bind:clientWidth={elementWidth} bind:clientHeight={elementHeight}>
 	<svg
 		role="img"
 		aria-label={label}
@@ -87,16 +92,23 @@
 		data-speed={frame.speed}
 		data-next-x={frame.cacti.find((c) => !c.scored)?.x}
 		onpointerdown={pointer}
-		viewBox={`0 0 ${width} 266`}
+		viewBox={`0 ${top} ${width} ${height}`}
 	>
-		<rect {width} height="266" fill="#ffe5af" />
+		<rect {width} y={top} {height} fill="#ffe5af" />
 		<!-- Keep the background cacti pale and safely above the foreground trail. -->
-		<image href={desert} {width} height="222" preserveAspectRatio="none" opacity=".78" />
+		<image
+			href={desert}
+			{width}
+			y={top}
+			height={222 - top}
+			preserveAspectRatio="xMidYMax slice"
+			opacity=".78"
+		/>
 		<path
 			d={`M0 212 Q${width * 0.24} 207 ${width * 0.5} 214 T${width} 211 V266 H0Z`}
 			fill="#f4cc88"
 		/>
-		<rect y={baseline} {width} height="32" fill="#e4b374" />
+		<rect y={baseline} {width} {height} fill="#e4b374" />
 		<path d={`M0 ${baseline} H${width}`} stroke="#aa7847" stroke-width="2" />
 		{#each [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as i (i)}
 			<path
@@ -142,12 +154,13 @@
 <style>
 	.field {
 		overflow: hidden;
-		border-radius: 1rem;
+		height: 100%;
 		background: #ffe5af;
 	}
 	svg {
 		display: block;
 		width: 100%;
+		height: 100%;
 		touch-action: none;
 		user-select: none;
 	}

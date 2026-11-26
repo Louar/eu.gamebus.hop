@@ -160,7 +160,7 @@
 
 <svelte:head><title>Hop · {m.desert()}</title></svelte:head>
 {#key locale}
-	<main>
+	<main class:running={active}>
 		<header>
 			<div class="wordmark"><i aria-hidden="true"></i> GAMEBUS <span>/</span> HOP</div>
 			{#if !active}<select
@@ -274,6 +274,41 @@
 		margin: 0 auto;
 		padding: clamp(0.8rem, 3vw, 2rem);
 		min-width: 0;
+	}
+	main.running {
+		position: fixed;
+		inset: 0;
+		margin: 0;
+		padding: 0;
+		max-width: none;
+		overflow: hidden;
+	}
+	.running header {
+		display: none;
+	}
+	.running .dashboard {
+		position: absolute;
+		inset: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) auto
+			max(1rem, env(safe-area-inset-left));
+		z-index: 1;
+		padding: 0;
+		pointer-events: none;
+	}
+	.dashboard h1,
+	.counter {
+		background: var(--card);
+		border-radius: 0.65rem;
+		padding: 0.15rem 0.75rem;
+	}
+	.running .controls {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		width: min(22rem, 90%);
+		max-height: 90%;
+		overflow: auto;
+		margin: 0;
 	}
 	header,
 	.wordmark,

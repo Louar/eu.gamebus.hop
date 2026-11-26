@@ -117,9 +117,15 @@ Then('the dinosaur jumps without requesting audio', async ({ page }) => {
 	expect(await game(page).evaluate(() => (window as Fixture).mediaRequests)).toBe(0);
 });
 Then('the playfield fits the phone', async ({ page }) => {
-	const box = (await field(page).boundingBox())!;
-	expect(box.x).toBeGreaterThanOrEqual(0);
-	expect(box.x + box.width).toBeLessThanOrEqual(360);
+	await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+	await expect
+		.poll(() =>
+			field(page).evaluate((el) => {
+				const { x, y, width, height } = el.getBoundingClientRect();
+				return x === 0 && y === 0 && width === innerWidth && height === innerHeight;
+			})
+		)
+		.toBe(true);
 });
 When('I hold Space and press Arrow Up in midair', async ({ page }) => {
 	await page.keyboard.down('Space');
