@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fixedClock, Runner } from '../src/lib/runner.ts';
+import { fixedClock, Runner, STEP } from '../src/lib/runner.ts';
 import { desertScene } from '../src/lib/scenery.ts';
 
 await test('seeds reproduce obstacles, and a first collision freezes zero', () => {
@@ -20,14 +20,75 @@ await test('seeds reproduce obstacles, and a first collision freezes zero', () =
 	assert.deepEqual(new Runner(42), original);
 });
 
+await test('runs start at mid-curve speed with tall cacti and pairs available immediately', () => {
+	let giants = 0;
+	let pairs = 0;
+	let shortGaps = 0;
+	for (let seed = 1; seed <= 100; seed++) {
+		const game = new Runner(seed);
+		assert.equal(game.speed, 317.5);
+		assert.ok(game.cacti[0].height < 120, 'the first cactus remains a normal jump');
+		game.step();
+		const [first, second] = game.cacti;
+		if (second.height > 120) giants++;
+		if (game.cacti.length === 3) pairs++;
+		if (second.x - first.x - first.width < 550) shortGaps++;
+	}
+	assert.ok(giants > 0, 'giants can spawn without a grace period');
+	assert.ok(pairs > 0, 'pairs can spawn without a grace period');
+	assert.ok(shortGaps > 0, 'short gaps are available from the start');
+});
+
+await test('the opening ramp reaches its time-based cap in 7.5 active seconds', () => {
+	const game = new Runner(42);
+	assert.equal(game.speed, 317.5);
+	for (const speed of [345, 372.5, 400, 400]) {
+		for (let i = 0; i < 2.5 / STEP; i++) {
+			game.cacti[0].x = 10000;
+			game.step();
+		}
+		assert.equal(game.finished, false);
+		assert.equal(game.speed, speed);
+	}
+});
+
+await test('scores 30 and 50 increase speed and obstacle density beyond the opening cap', () => {
+	const sample = (score: number, expectedSpeed: number) => {
+		let obstacles = 0;
+		let seconds = 0;
+		for (let seed = 1; seed <= 200; seed++) {
+			const game = new Runner(seed);
+			game.cacti[0].x = 10000;
+			for (let i = 0; i < 7.5 / STEP; i++) game.step();
+			game.score = score;
+			game.cacti[0].x = 650;
+			game.step();
+			assert.equal(game.speed, expectedSpeed);
+			obstacles += game.cacti.length - 1;
+			seconds += (game.cacti.at(-1)!.x - game.cacti[0].x) / game.speed;
+		}
+		return obstacles / seconds;
+	};
+	const opening = sample(0, 400);
+	const hard = sample(30, 520);
+	const expert = sample(50, 600);
+	assert.ok(hard > opening * 1.2, 'score 30 adds at least 20% more obstacles per second');
+	assert.ok(expert > hard * 1.15, 'score 50 adds at least 15% more obstacles per second');
+	assert.equal(sample(70, 600), expert, 'difficulty stays capped after score 50');
+});
+
 await test('short and tall cacti are clearable through max speed, counted once by identity', () => {
-	const game = new Runner(12345678);
+	for (const seed of [12345678, ...Array.from({ length: 100 }, (_, i) => i + 1)]) {
+		verifyClearance(seed);
+	}
+});
+
+function verifyClearance(seed: number) {
+	const game = new Runner(seed);
 	const cleared = new Set<number>();
 	const heights = new Set<number>();
 	let boostAt = -1,
-		pairs = 0,
-		firstMinute = 0,
-		lastMinute = 0;
+		pairs = 0;
 	for (let i = 0; i < 50000 && !game.finished; i++) {
 		const target = game.cacti.find((cactus) => !cactus.scored)!;
 		const next = game.cacti.find((c) => c.id === target.id + 1);
@@ -36,29 +97,26 @@ await test('short and tall cacti are clearable through max speed, counted once b
 		if (
 			i < 18000 &&
 			game.height === 0 &&
-			target.x < 120 + game.speed * (giant ? 0.64 : 0.33) &&
+			target.x < 120 + game.speed * (giant ? 0.64 : pair ? 0.27 : 0.33) &&
 			target.x > 145
 		) {
 			game.jump();
 			if (pair) pairs++;
-			if (giant || pair) boostAt = i + 42; // 350 ms between distinct claps
+			if (giant) boostAt = i + 42; // 350 ms between distinct claps
 		}
 		if (i === boostAt) assert.ok(game.jump());
 		game.step();
 		if (target.scored) {
-			if (i < 7200) firstMinute++;
-			if (i >= 7200 && i < 14400) lastMinute++;
 			cleared.add(target.id);
 			heights.add(target.height);
 		}
 		assert.equal(game.score, cleared.size);
 	}
 	assert.equal(game.finished, true);
-	assert.ok(game.score > 60 && pairs > 0);
-	assert.equal(game.speed, 400);
-	assert.ok(lastMinute > firstMinute, 'more obstacles arrive in the second minute');
-	assert.ok(Math.min(...heights) <= 28 && Math.max(...heights) >= 138);
-});
+	assert.ok(game.score > 60 && pairs > 0, `seed ${seed} reached score ${game.score}`);
+	assert.equal(game.speed, 600);
+	assert.ok(Math.min(...heights) <= 28 && Math.max(...heights) >= 190);
+}
 
 await test('scenery is repeatable for a seed and varies between seeds', () => {
 	assert.deepEqual(desertScene(9), desertScene(9));

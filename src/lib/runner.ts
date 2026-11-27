@@ -1,6 +1,8 @@
 /** World units and seconds; the renderer never feeds geometry back into the simulation. */
 export const STEP = 1 / 120;
-const MAX_SPEED = 400;
+const OPENING_MAX_SPEED = 400;
+const EXPERT_SCORE = 50;
+const EXPERT_SPEED_BONUS = 200;
 const LEFT_FOOT = 94;
 
 export interface Cactus {
@@ -23,8 +25,12 @@ export class Runner {
 	private ticks = 0;
 	private jumpsUsed = 0;
 
-	private get difficulty() {
-		return Math.min(1, (this.ticks * STEP) / 90);
+	private get openingDifficulty() {
+		return Math.min(1, 0.5 + (this.ticks * STEP) / 15);
+	}
+
+	private get scoreDifficulty() {
+		return Math.min(1, this.score / EXPERT_SCORE);
 	}
 
 	constructor(seed = Math.random() * 0x100000000) {
@@ -33,7 +39,11 @@ export class Runner {
 	}
 
 	get speed() {
-		return 235 + (MAX_SPEED - 235) * this.difficulty;
+		return (
+			235 +
+			(OPENING_MAX_SPEED - 235) * this.openingDifficulty +
+			EXPERT_SPEED_BONUS * this.scoreDifficulty
+		);
 	}
 
 	private random() {
@@ -46,7 +56,8 @@ export class Runner {
 			id: this.nextId++,
 			x,
 			// A single jump peaks at 114 units; even the shortest giant needs a boost.
-			height: (giant ? 138 : 26) + Math.floor(this.random() * 32),
+			height:
+				(giant ? 138 + Math.floor(35 * this.scoreDifficulty) : 26) + Math.floor(this.random() * 32),
 			width: (giant ? 35 : 20) + Math.floor(this.random() * 14),
 			scored: false
 		};
@@ -72,7 +83,7 @@ export class Runner {
 		for (const cactus of this.cacti) cactus.x -= travel;
 
 		// Feet/body and snout have different clearances. Ignore the slender tail.
-		// Even at top speed a step covers less than 4 units; the narrowest cactus is 20.
+		// Even at top speed a step covers at most 5 units; the narrowest cactus is 20.
 		for (const { x, height, width } of this.cacti) {
 			const right = x + width;
 			if (
@@ -91,17 +102,20 @@ export class Runner {
 		}
 		const last = this.cacti[this.cacti.length - 1];
 		if (last.x < 860) {
-			// Late runs mix short gaps with occasional breathing room. At maximum speed
-			// the shortest gap is 1.25s, longer than a full 0.89s jump plus clap recovery.
-			const close = this.random() < 0.72 * this.difficulty;
-			const gap = close
-				? 1.25 + this.random() * 0.12
-				: 1.8 - 0.25 * this.difficulty + this.random() * 0.48;
-			const challenge = this.ticks * STEP >= 12 && this.random() < 0.2 + 0.35 * this.difficulty;
-			const giant = challenge && this.random() < 0.5;
-			// Reserve a longer approach for a double jump, even after the previous group.
+			const opening = this.openingDifficulty;
+			const progress = this.scoreDifficulty;
+			const close = this.random() < 0.72 * opening + 0.18 * progress;
+			const gap = close ? 1.25 + this.random() * 0.12 : 1.8 - 0.25 * opening + this.random() * 0.48;
+			const challenge = this.random() < 0.2 + 0.35 * opening + 0.3 * progress;
+			const giant = challenge && this.random() < 0.5 - 0.15 * progress;
+			// Leave time to land after a giant and to boost before the next one.
+			const afterGiant = last.height > 120;
+			const minimumGap = giant
+				? Math.max(1.75 - 0.42 * progress, afterGiant ? 1.45 : 0)
+				: Math.max(challenge ? 1.75 - 0.48 * progress : 0, afterGiant ? 1.12 : 0);
+			const spacingSpeed = OPENING_MAX_SPEED + EXPERT_SPEED_BONUS * progress;
 			const first = this.add(
-				last.x + last.width + MAX_SPEED * (challenge ? Math.max(gap, 1.75) : gap),
+				last.x + last.width + spacingSpeed * Math.max(gap * (1 - 0.22 * progress), minimumGap),
 				giant
 			);
 			if (challenge && !giant) {
