@@ -3,6 +3,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { Runner, fixedClock } from './runner';
 	import { desertScene, TILE } from './scenery';
+	import { desertLight } from './daylight';
 	import run from './assets/dino-run.svg';
 	import stride from './assets/dino-stride.svg';
 	import leap from './assets/dino-jump.svg';
@@ -20,6 +21,12 @@
 	const scene = desertScene(untrack(() => seed));
 	const uid = $props.id();
 	const baseline = 234;
+	const STARS = Array.from({ length: 54 }, (_, i) => ({
+		x: (i * 0.618034 + 0.13) % 1,
+		y: ((i * i * 0.071 + i * 0.137) % 1) * 0.88,
+		r: i % 5 === 0 ? 1.65 : 0.95,
+		alpha: 0.45 + (i % 4) * 0.16
+	}));
 	let hidden = $state(typeof document !== 'undefined' && document.hidden);
 	let elementWidth = $state(720);
 	let elementHeight = $state(400);
@@ -38,7 +45,12 @@
 	}
 	let frame = $state.raw(snapshot());
 	const drift = $derived(prefersReducedMotion.current ? 0 : frame.distance);
-	const sunY = $derived(top + (130 - top) * 0.55);
+	const light = $derived(desertLight(frame.distance));
+	const cloudY = $derived(top + (130 - top) * 0.55 - 46);
+	const horizon = 178;
+	const skyArc = $derived((horizon - top) * 0.69);
+	const orbit = $derived(prefersReducedMotion.current ? 0 : light.travel);
+	const elevation = $derived(prefersReducedMotion.current ? 1 : light.altitude);
 	const pose = $derived(
 		frame.height > 0
 			? leap
@@ -105,6 +117,36 @@
 					stop-color="#ffe8af"
 				/>
 			</linearGradient>
+			<linearGradient id="{uid}-afterglow" x2="0" y2="1">
+				<stop stop-color="#605582" /><stop offset=".48" stop-color="#db8192" /><stop
+					offset="1"
+					stop-color="#ffb66b"
+				/>
+			</linearGradient>
+			<linearGradient id="{uid}-midnight" x2="0" y2="1">
+				<stop stop-color="#111e40" /><stop offset=".62" stop-color="#334773" /><stop
+					offset="1"
+					stop-color="#9382a3"
+				/>
+			</linearGradient>
+			<linearGradient
+				id="{uid}-moonlight"
+				gradientUnits="userSpaceOnUse"
+				x1="0"
+				x2="0"
+				y1={top}
+				y2={baseline + height * 0.22}
+			>
+				<stop stop-color="#142340" stop-opacity="0" /><stop
+					offset=".36"
+					stop-color="#293656"
+					stop-opacity=".06"
+				/><stop offset=".74" stop-color="#303758" stop-opacity=".77" /><stop
+					offset="1"
+					stop-color="#253854"
+					stop-opacity=".8"
+				/>
+			</linearGradient>
 			<radialGradient id="{uid}-glow">
 				<stop stop-color="#fff2aa" stop-opacity=".85" /><stop
 					offset="1"
@@ -124,7 +166,7 @@
 				width={TILE}
 				height="82"
 				x={(drift * 0.04) % TILE}
-				y={sunY - 46}
+				y={cloudY}
 				viewBox={`0 0 ${TILE} 82`}
 			>
 				{#each scene.clouds as cloud (cloud.x)}
@@ -211,15 +253,61 @@
 			</pattern>
 		</defs>
 		<rect {width} y={top} height={234 - top} fill={`url(#${uid}-sky)`} />
-		<circle cx={width * scene.sun} cy={sunY} r="98" fill={`url(#${uid}-glow)`} />
-		<circle cx={width * scene.sun} cy={sunY} r="29" fill="#fff3c2" />
-		<rect {width} y={sunY - 46} height="82" fill={`url(#${uid}-clouds)`} opacity=".79" />
+		<rect
+			{width}
+			y={top}
+			height={234 - top}
+			fill={`url(#${uid}-afterglow)`}
+			opacity={light.twilight}
+		/>
+		<rect {width} y={top} height={234 - top} fill={`url(#${uid}-midnight)`} opacity={light.night} />
+		<g fill="#ffedcc" opacity={light.night}>
+			{#each STARS as star (star.x)}
+				<circle
+					cx={star.x * width}
+					cy={top + star.y * (horizon - top)}
+					r={star.r}
+					opacity={star.alpha}
+				/>
+			{/each}
+		</g>
+		<g
+			transform={`translate(${width * (scene.sun + orbit * 0.1)} ${horizon - skyArc * elevation})`}
+			opacity={1 - light.night}
+		>
+			<circle r="87" fill={`url(#${uid}-glow)`} /><circle r="29" fill="#fff3c2" />
+		</g>
+		<g
+			transform={`translate(${width * (1 - scene.sun - orbit * 0.1)} ${horizon + skyArc * (prefersReducedMotion.current ? -1 : elevation)})`}
+			opacity={light.night}
+		>
+			<circle r="35" fill="#d9ebff" opacity=".06" /><circle r="26" fill="#d9ebff" opacity=".12" />
+			<circle r="19" fill="#f5ecd0" /><path
+				d="M-8 -17 A19 19 0 0 0 13 14 A19 19 0 0 1 -8 -17Z"
+				fill="#c4ced0"
+			/>
+			<g fill="#c0c4bc">
+				<circle cx="5" cy="-7" r="3.4" /><circle cx="9" cy="3" r="2" /><circle
+					cx="-5"
+					cy="6"
+					r="2.7"
+				/>
+			</g>
+		</g>
+		<rect
+			{width}
+			y={cloudY}
+			height="82"
+			fill={`url(#${uid}-clouds)`}
+			opacity={0.79 - light.night * 0.56}
+		/>
 		<rect {width} y="65" height="150" fill={`url(#${uid}-ridge)`} />
 		<rect {width} y="82" height="140" fill={`url(#${uid}-mesas)`} />
 		<rect {width} y="182" height="54" fill={`url(#${uid}-dunes)`} />
 		<rect y={baseline} {width} height={height * 0.22} fill={`url(#${uid}-sand)`} />
 		<rect y={baseline} {width} height={height * 0.22} fill={`url(#${uid}-trail)`} opacity=".65" />
 		<path d={`M0 ${baseline} H${width}`} stroke="#a86b4d" stroke-width="2" />
+		<rect {width} {height} y={top} fill={`url(#${uid}-moonlight)`} opacity={light.night} />
 		<ellipse
 			cx="109"
 			cy={baseline + 1}
