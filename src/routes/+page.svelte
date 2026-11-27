@@ -7,7 +7,7 @@
 	import { startClapCapture, type AudioIssue } from '#lib/audio.js';
 	import Playfield from '#lib/Playfield.svelte';
 	import Standings from '#lib/Standings.svelte';
-	import desert from '#lib/assets/desert.jpg';
+	import desert from '#lib/assets/canyon-postcard.svg';
 	import dino from '#lib/assets/dino-run.svg';
 
 	let host = $state<HostState>({
@@ -162,7 +162,15 @@
 {#key locale}
 	<main class:running={active}>
 		<header>
-			<div class="wordmark"><i aria-hidden="true"></i> GAMEBUS <span>/</span> HOP</div>
+			<div class="wordmark">
+				<svg aria-hidden="true" viewBox="0 0 32 32">
+					<rect width="32" height="32" rx="9" fill="currentColor" /><path
+						d="m5 23 8-14 4 7 3-5 7 12z"
+						fill="#ffdb89"
+					/><circle cx="22" cy="8" r="2.5" fill="#f69a6b" />
+				</svg>
+				GAMEBUS <span>/</span> HOP
+			</div>
 			{#if !active}<select
 					class="language"
 					aria-label={m.language()}
@@ -175,7 +183,7 @@
 		<div role="status" class="sr-only">{announcement}</div>
 		{#if active}
 			<div class="dashboard">
-				<h1>Hop</h1>
+				<h1>Hop<span aria-hidden="true">.</span></h1>
 				<div class="counter">{m.score()} <strong data-testid="score">{score}</strong></div>
 			</div>
 			<Playfield
@@ -206,22 +214,23 @@
 						})}
 					</b>
 				</div>{/if}
-			<section
-				class="poster"
-				style:background-image={'url(' + desert + ')'}
-				aria-labelledby="title"
-			>
+			<section class="poster" aria-labelledby="title">
+				<img class="landscape" src={desert} alt="" />
 				<div class="poster-text">
-					<p>{m.desert()}</p>
+					<p><span aria-hidden="true">01 /</span> {m.desert()}</p>
 					<h1 id="title">Hop<span>.</span></h1>
 				</div>
-				<img src={dino} alt="" />
+				<img class="mascot" src={dino} alt="" />
+				<div class="trail-mark" aria-hidden="true"><b>01</b><i></i><span>◇</span></div>
 			</section>
 			<section class="controls" aria-label={m.mode()}>
 				{#if last !== null}<div class="last" data-testid="last-run">
 						<b>{m.last()}</b><span>{m.result({ count: last })}</span>
 					</div>{/if}
-				<h2>{m.tagline()}</h2>
+				<div class="briefing">
+					<h2>{m.tagline()}</h2>
+					<p>{host.mode === 'tap' ? m.tap_hint() : m.clap_hint()}</p>
+				</div>
 				<div class="setting">
 					<label for="mode">{m.mode()}</label>
 					{#if host.locked}<strong data-testid="active-mode">
@@ -237,7 +246,6 @@
 							<option value="tap">{m.tap()}</option><option value="clap">{m.clap()}</option>
 						</select>{/if}
 				</div>
-				<p>{host.mode === 'tap' ? m.tap_hint() : m.clap_hint()}</p>
 				{#if host.invalidMode}<p>{m.invalid()}</p>{/if}
 				{#if issue}<p data-testid="mic-error" role="alert">{errorText}</p>{/if}
 				<Button
@@ -270,7 +278,7 @@
 
 <style>
 	main {
-		max-width: 54rem;
+		max-width: 66rem;
 		margin: 0 auto;
 		padding: clamp(0.8rem, 3vw, 2rem);
 		min-width: 0;
@@ -296,9 +304,25 @@
 	}
 	.dashboard h1,
 	.counter {
-		background: var(--card);
-		border-radius: 0.65rem;
-		padding: 0.15rem 0.75rem;
+		background: #183e3a;
+		color: #fff3cb;
+		box-shadow: 0 3px 0 #43342235;
+		border-radius: 1rem;
+		padding: 0.15rem 0.85rem;
+	}
+	.dashboard h1 {
+		font-style: italic;
+		letter-spacing: -0.07em;
+	}
+	.dashboard h1 span {
+		color: #ffae71;
+	}
+	.counter {
+		font:
+			700 0.76rem ui-monospace,
+			monospace;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 	.running .controls {
 		position: absolute;
@@ -336,12 +360,9 @@
 		font-weight: 850;
 		letter-spacing: 0.16em;
 	}
-	.wordmark i {
-		width: 1rem;
-		height: 1rem;
-		background: var(--primary);
-		border-radius: 0.2rem 0.65rem 0.2rem 0.2rem;
-		transform: rotate(-12deg);
+	.wordmark svg {
+		width: 2rem;
+		height: 2rem;
 	}
 	.wordmark span,
 	.poster-text h1 span {
@@ -371,35 +392,85 @@
 		position: relative;
 		isolation: isolate;
 		overflow: hidden;
-		min-height: clamp(10rem, 26vw, 15rem);
-		border-radius: 1rem;
-		background-color: #bdd9dc;
+		min-height: clamp(17rem, 39vw, 27rem);
+		border-radius: 1.4rem;
+		background-color: #ffda9e;
 		background-size: cover;
-		background-position: center 59%;
+		background-position: center;
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		padding: clamp(1.4rem, 5vw, 3rem);
 	}
 	.poster::before {
 		content: '';
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(90deg, #fff9e8eb, transparent 80%);
+		border: 1px solid #874f392b;
+		border-radius: inherit;
 		z-index: -1;
 	}
-	.poster img {
+	.poster .landscape {
 		position: absolute;
-		right: 7%;
-		bottom: 8%;
-		width: clamp(5rem, 23%, 11rem);
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		z-index: -2;
+	}
+	.poster .mascot {
+		position: absolute;
+		right: 14%;
+		bottom: 21%;
+		width: clamp(6.4rem, 25%, 15rem);
 		max-height: 85%;
 		object-fit: contain;
 	}
 	.poster-text p {
 		text-transform: uppercase;
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		font:
+			700 clamp(0.66rem, 1.4vw, 0.85rem) ui-monospace,
+			monospace;
+		letter-spacing: 0.14em;
+	}
+	.poster-text p span {
+		color: #8b4c34;
+	}
+	.trail-mark {
+		position: absolute;
+		bottom: 5%;
+		left: 5%;
+		right: 5%;
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		color: #fff0c6;
+		font:
+			700 0.72rem ui-monospace,
+			monospace;
+		letter-spacing: 0.15em;
+	}
+	.trail-mark i {
+		width: 4rem;
+		border-top: 2px dotted currentColor;
+	}
+	.poster::after {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		right: 15%;
+		bottom: 20%;
+		width: 17%;
+		height: 2.4%;
+		background: #965d3f60;
+		border-radius: 50%;
 	}
 	.poster-text h1 {
-		font-size: clamp(4rem, 12vw, 8rem);
+		font-size: clamp(5.5rem, 16vw, 11rem);
+		font-style: italic;
+		text-shadow: 0 0.027em #fff0bc;
 		font-weight: 900;
 		line-height: 0.95;
 		letter-spacing: -0.09em;
@@ -430,6 +501,38 @@
 	.controls p {
 		color: var(--muted-foreground);
 	}
+	.briefing p {
+		margin-top: 0.65rem;
+		max-width: 47ch;
+		font-size: 0.94rem;
+		line-height: 1.55;
+	}
+	main:not(.running) .controls {
+		box-shadow: 0 5px 0 #dfd4bb55;
+	}
+	@media (min-width: 660px) {
+		main:not(.running) .controls {
+			display: grid;
+			grid-template-columns: minmax(0, 1.5fr) minmax(12rem, 1fr);
+			column-gap: clamp(2rem, 6vw, 5rem);
+			align-items: center;
+		}
+		.briefing {
+			grid-column: 1;
+			grid-row: span 2;
+		}
+		.setting {
+			grid-column: 2;
+			justify-content: space-between;
+		}
+		.controls :global(.launch) {
+			grid-column: 2;
+		}
+		.controls > p,
+		.controls .last {
+			grid-column: 1/-1;
+		}
+	}
 	.controls :global(.launch) {
 		height: 3.1rem;
 		font-size: 1.05rem;
@@ -451,6 +554,12 @@
 		font-variant-numeric: tabular-nums;
 	}
 	@media (max-height: 480px) {
+		.poster {
+			min-height: 10rem;
+		}
+		.poster-text h1 {
+			font-size: 5rem;
+		}
 		main {
 			padding-block: 0.4rem;
 		}

@@ -8,7 +8,7 @@
 @plugin '@tailwindcss/typography';
 
 :root {
-	--background: #faf7ef;
+	--background: #f7f0df;
 	--foreground: #193735;
 	--card: #fffdf7;
 	--card-foreground: oklch(0.145 0 0);
@@ -124,6 +124,8 @@
 	}
 	body {
 		@apply bg-background text-foreground;
+		background-image: radial-gradient(#78633d20 0.7px, transparent 0.8px);
+		background-size: 6px 6px;
 	}
 	html {
 		@apply font-sans;

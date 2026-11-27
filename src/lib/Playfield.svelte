@@ -38,6 +38,7 @@
 	}
 	let frame = $state.raw(snapshot());
 	const drift = $derived(prefersReducedMotion.current ? 0 : frame.distance);
+	const sunY = $derived(top + (130 - top) * 0.55);
 	const pose = $derived(
 		frame.height > 0
 			? leap
@@ -99,11 +100,46 @@
 	>
 		<defs>
 			<linearGradient id="{uid}-sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
-				<stop stop-color="#95cedd" /><stop offset=".72" stop-color="#f8dfb4" /><stop
+				<stop stop-color="#eaa19b" /><stop offset=".48" stop-color="#ffc68c" /><stop
 					offset="1"
-					stop-color="#ffe8b8"
+					stop-color="#ffe8af"
 				/>
 			</linearGradient>
+			<radialGradient id="{uid}-glow">
+				<stop stop-color="#fff2aa" stop-opacity=".85" /><stop
+					offset="1"
+					stop-color="#fff2aa"
+					stop-opacity="0"
+				/>
+			</radialGradient>
+			<linearGradient id="{uid}-sand" x2="0" y2="1">
+				<stop stop-color="#ffd391" /><stop offset=".35" stop-color="#eab071" /><stop
+					offset="1"
+					stop-color="#ca875d"
+				/>
+			</linearGradient>
+			<pattern
+				id="{uid}-clouds"
+				patternUnits="userSpaceOnUse"
+				width={TILE}
+				height="82"
+				x={(drift * 0.04) % TILE}
+				y={sunY - 46}
+				viewBox={`0 0 ${TILE} 82`}
+			>
+				{#each scene.clouds as cloud (cloud.x)}
+					<g transform={`translate(${cloud.x} ${cloud.y}) scale(${cloud.scale})`}>
+						<path
+							d="M0 12 Q13 9 27 9 Q34 1 47 5 Q59 -5 74 5 Q85 3 96 10 L119 13 Q71 18 39 14Z"
+							fill="#fff0cc"
+						/>
+						<path
+							d="M18 13 Q47 10 58 12 T111 13 Q84 18 49 15Z M63 20 q12 -3 26 0Z"
+							fill="#e8b2a1"
+						/>
+					</g>
+				{/each}
+			</pattern>
 			<pattern
 				id="{uid}-ridge"
 				patternUnits="userSpaceOnUse"
@@ -113,7 +149,7 @@
 				y="65"
 				viewBox={`0 0 ${TILE} 150`}
 			>
-				<path d={scene.ridge} fill="#d3ada0" />
+				<path d={scene.ridge} fill="#d9a39a" />
 			</pattern>
 			<pattern
 				id="{uid}-mesas"
@@ -124,34 +160,66 @@
 				y="82"
 				viewBox={`0 0 ${TILE} 140`}
 			>
-				{#each scene.mesas as mesa (mesa.silhouette)}
-					<path d={mesa.silhouette} fill="#d79570" /><path d={mesa.face} fill="#bd805f" /><path
-						d={mesa.ledge}
-						fill="#e8b18a"
-					/>
+				{#each scene.mesas as mesa (mesa.x)}
+					<g transform={`translate(${mesa.x} ${mesa.y})`}>
+						<path d={mesa.silhouette} fill="#d98965" /><path d={mesa.face} fill="#b76b58" />
+						<path d={mesa.strata} fill="#c57a5c" /><path d={mesa.ledge} fill="#f1af7c" />
+					</g>
 				{/each}
+			</pattern>
+			<pattern
+				id="{uid}-dunes"
+				patternUnits="userSpaceOnUse"
+				x={-((drift * 0.38) % 640)}
+				y="182"
+				width="640"
+				height="54"
+				viewBox="0 0 640 54"
+			>
+				<path
+					d="M0 24 C67 24 97 3 158 7 S287 36 360 24 S466 0 522 11 S596 24 640 24 V54 H0Z"
+					fill="#edaf76"
+				/>
+				<path
+					d="M130 7 Q173 5 218 19 T310 30 Q221 35 179 18Z M470 7 Q503 4 546 15 L588 24 Q523 23 470 7Z"
+					fill="#db9466"
+				/>
+				<path
+					d="M0 39 C86 39 120 48 188 39 S295 18 363 27 S468 47 536 42 S615 39 640 39 V54 H0Z"
+					fill="#f7c586"
+				/>
+			</pattern>
+			<pattern
+				id="{uid}-trail"
+				patternUnits="userSpaceOnUse"
+				x={-(drift % 208)}
+				y={baseline}
+				width="208"
+				height="50"
+				viewBox="0 0 208 50"
+			>
+				<path
+					d="M3 8 q15 -3 34 -1 l-8 2Z M78 31 l9 -3 6 2 -4 2Z M154 16 l6 -4 5 3Z"
+					fill="#bb8059"
+				/>
+				<path
+					d="M43 20 h11 m65 -12 h17 m39 31 h21"
+					stroke="#ffe0a1"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
 			</pattern>
 		</defs>
 		<rect {width} y={top} height={234 - top} fill={`url(#${uid}-sky)`} />
-		<circle cx={width * scene.sun} cy={top + (200 - top) * 0.35} r="19" fill="#fff2cc" />
+		<circle cx={width * scene.sun} cy={sunY} r="98" fill={`url(#${uid}-glow)`} />
+		<circle cx={width * scene.sun} cy={sunY} r="29" fill="#fff3c2" />
+		<rect {width} y={sunY - 46} height="82" fill={`url(#${uid}-clouds)`} opacity=".79" />
 		<rect {width} y="65" height="150" fill={`url(#${uid}-ridge)`} />
 		<rect {width} y="82" height="140" fill={`url(#${uid}-mesas)`} />
-		<path
-			d={`M0 212 Q${width * 0.24} 207 ${width * 0.5} 214 T${width} 211 V266 H0Z`}
-			fill="#f4cc88"
-		/>
-		<rect y={baseline} {width} {height} fill="#e4b374" />
-		<path d={`M0 ${baseline} H${width}`} stroke="#aa7847" stroke-width="2" />
-		{#each [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as i (i)}
-			<path
-				transform={`translate(${i * 89 - (prefersReducedMotion.current ? 0 : frame.distance % 89)},0)`}
-				d="M4 245h8m22 10h3m17-15h13"
-				fill="none"
-				stroke="#c5945c"
-				stroke-width="2"
-				stroke-linecap="round"
-			/>
-		{/each}
+		<rect {width} y="182" height="54" fill={`url(#${uid}-dunes)`} />
+		<rect y={baseline} {width} height={height * 0.22} fill={`url(#${uid}-sand)`} />
+		<rect y={baseline} {width} height={height * 0.22} fill={`url(#${uid}-trail)`} opacity=".65" />
+		<path d={`M0 ${baseline} H${width}`} stroke="#a86b4d" stroke-width="2" />
 		<ellipse
 			cx="109"
 			cy={baseline + 1}
@@ -165,20 +233,36 @@
 				<ellipse cx="16" cy="1" rx="20" ry="3" fill="#906c46" opacity=".32" />
 				<path
 					d="M12 0v-19C4-19 1-23 1-30v-7q3-5 6 0v7q0 5 5 5v-23q0-5 5-5t5 5v14q4 0 4-5v-5q3-5 6 0v6q0 10-10 11V0Z"
-					fill="#36724e"
-					stroke="#244f3c"
+					fill="#32887c"
+					stroke="#205651"
 					stroke-width="2"
 					stroke-linejoin="round"
 				/>
 				<path
 					d="M16-4v-42M5-34v4m24-11v3"
 					fill="none"
-					stroke="#9cbd73"
+					stroke="#a2c9a0"
 					stroke-width="2"
 					stroke-linecap="round"
 				/>
+				<path d="M22 -33 l-2 2 V-2 h-2 v-44 l2 3 v12Z" fill="#256b65" />
+				<path d="M11 -48 q-4 -8 2 -5 q1 -6 4 0 q5 -4 4 1 q-2 6 -10 4Z" fill="#db605d" />
+				<circle cx="15" cy="-51" r="2" fill="#ffcf73" />
 			</g>
 		{/each}
+		{#if !prefersReducedMotion.current && frame.height === 0 && drift > 0}
+			{#each [0, 13, 26, 39] as offset (offset)}
+				{@const age = ((drift + offset) % 52) / 52}
+				<ellipse
+					cx={94 - age * 54}
+					cy={baseline - 2 - age * (7 + offset * 0.12)}
+					rx={1.5 + age * 5}
+					ry={1 + age * 2}
+					fill="#fce1ad"
+					opacity={(1 - age) * 0.85}
+				/>
+			{/each}
+		{/if}
 		<image href={pose} x="46" y={baseline - 69 - frame.height} width="99" height="69" />
 	</svg>
 </div>
@@ -187,7 +271,7 @@
 	.field {
 		overflow: hidden;
 		height: 100%;
-		background: #ffe5af;
+		background: #ffc68c;
 	}
 	svg {
 		display: block;

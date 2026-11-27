@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2=".18" y2="1"><stop stop-color="#ffcf9d"/><stop offset=".65" stop-color="#ffe6aa"/><stop offset="1" stop-color="#ffba80"/></linearGradient>
+    <linearGradient id="sand" x2=".2" y2="1"><stop stop-color="#ffca76"/><stop offset="1" stop-color="#e89859"/></linearGradient>
+    <g id="cactus" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0v-71" stroke-width="12"/><path d="M0-25q-19 0-19-14v-12m19 13q18 0 18-14v-9" stroke-width="8"/></g>
+    <g id="tuft" fill="currentColor"><path d="M0 0q-3-12-12-17Q-3-15 2-5q-1-12 5-21Q4-13 6-5q4-9 12-12Q10-8 8 0Z"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1000v440H0z"/>
+  <g fill="#fff4bf"><circle cx="730" cy="142" r="103" opacity=".23"/><circle cx="730" cy="142" r="87" opacity=".45"/><circle cx="730" cy="142" r="70"/></g>
+  <g fill="#fff1c5"><path d="M404 87h82q-8-8-23-7-7-10-19-4-13 0-17 8zM42 159h82q-16-10-26-7-8-9-21-2-12 0-18 6zM790 92h88q-11-8-21-5-13-12-30-3-14-1-21 5z"/></g>
+  <g fill="none" stroke="#936456" stroke-linecap="round" stroke-width="2.4"><path d="M513 112q6-2 10 3 3-7 10-8m10 15q4-2 7 2 2-5 7-6"/></g>
+  <path fill="#e8a38a" d="m0 202 53-11 38-42 24-3 13-26 46-1 12 43 18 8 30 47 94 20 76-17 23-24 55-5 15-22 34 1 17 27 32 3 36 28 90-11 33-28 34-7 12-27 35-1 20 37 61 7 69 27v80H0z"/>
+  <path fill="#df8769" d="m0 238 98-20 70 15 65-6 41-23 25-1 35 26 71 12 102-3 64-21 47-59 11-28 49-1 11 30 15 11 18 39 66 22 112-24 100-3v99H0z"/>
+  <path fill="#c66d57" d="m674 131 15 28 15 11 18 39 66 22-65 5-41-25-8-38 5-10z"/>
+  <path fill="#ba614a" d="m809 225 28-36 14-61 10-3 6-31 13-5 4-23 50-2 9 27 16 10 8 46 33 40v90z"/>
+  <path fill="#db8356" d="m809 225 28-36 14-61 10-3 6-31 13-5 4-23 27-1-4 24 10 4-7 8-7 37-8 10-14 51z"/>
+  <path fill="#f5a86c" d="m879 89 6-21 24-1-4 20zm-15 13 49-6-4 7-46 5z"/>
+  <path fill="#f3ad72" d="M0 239q120 24 220 5t216-1q146 23 269-7t295-10v82H0z"/>
+  <g color="#a76e52"><use href="#cactus" transform="translate(474 249) scale(.29)"/><use href="#cactus" transform="translate(82 245) scale(.46)"/><use href="#cactus" transform="translate(853 243) scale(.24)"/></g>
+  <path fill="#e79b65" d="M0 271q188-20 351-8t293-7 356 2v88H0z"/>
+  <path fill="url(#sand)" d="M0 297q158-39 327-16t348 0 325-9v168H0z"/>
+  <g fill="none" stroke-linecap="round"><path stroke="#ffda95" stroke-width="4" d="M84 293q43-8 82-8m21-1h25m323 16q49 2 91-2m152 34q33-6 68-7"/><path stroke="#d59156" stroke-width="3" d="M143 341q44-6 85-5m134 38 41 2m427-68 27-4m-576-11 15 1"/></g>
+  <path fill="#c57a52" d="M0 374q131-26 268 4t273 23q224-2 459-55v94H0z"/>
+  <path fill="#995f49" d="M0 393q182-27 349 20t366 13q186-33 285-65v79H0z"/>
+  <g color="#366761"><use href="#cactus" transform="translate(43 379) scale(1.36)"/><use href="#cactus" transform="translate(20 378) scale(.64)"/><use href="#cactus" transform="translate(953 361) scale(.83)"/></g>
+  <path d="M41 369v-84m-23 30v9q0 11 13 13m931-3q7-1 7-12" fill="none" stroke="#76a180" stroke-width="3.5" stroke-linecap="round"/>
+  <g color="#654f42"><use href="#tuft" transform="translate(116 381)"/><use href="#tuft" transform="translate(883 380) scale(.75)"/><use href="#tuft" transform="translate(329 411) scale(.6)"/></g>
+</svg>

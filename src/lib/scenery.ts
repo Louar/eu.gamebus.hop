@@ -12,15 +12,23 @@ export function desertScene(seed = Math.random() * 0x100000000) {
 	for (let x = 0; x < TILE; x += 120) {
 		ridge += ` Q${x + 60} ${between(-30, 60)} ${x + 120} ${x + 120 === TILE ? 65 : between(36, 72)}`;
 	}
-	const mesas = Array.from({ length: 6 }, (_, i) => {
-		const x = i * 160 + between(0, 15),
-			y = between(24, 75),
-			w = between(40, 74);
+	const mesas = Array.from({ length: 5 }, (_, i) => {
+		const x = i * 192 + between(2, 12);
+		const y = between(5, 68);
+		const cap = between(28, 82);
 		return {
-			silhouette: `M${x} 135 l25 -24 L${x + 40} ${y + 12} l6 -12 h${w} l5 12 6 46 19 28 V140 H${x}Z`,
-			face: `M${x + 46 + w} ${y} l5 12 6 46 19 28 V140 h-40 l9 -50 -6 -34Z`,
-			ledge: `M${x + 42} ${y + 13} h${w - 8} l-4 4 h-${w - 32}Z`
+			x,
+			y,
+			silhouette: `M0 ${140 - y} l22 -35 L34 33 l8 -5 3 -22 4 -6 h${cap} l5 7 -2 13 7 5 5 39 16 19 L178 ${140 - y}Z`,
+			face: `M${49 + cap} 0 l5 7 -2 13 7 5 5 39 16 19 L178 ${140 - y} H${34 + cap} l13 -38 -6 -20 4 -27 -5 -18Z`,
+			ledge: `M45 6 l4 -6 h${cap} l5 7 -17 -2 -8 3Z M37 31 l5 -3 28 1 -12 4Z`,
+			strata: `M32 42 l18 -3 16 2 -6 3Z M25 74 l29 -6 25 2 -9 3Z`
 		};
 	});
-	return { ridge: ridge + ` V150 H0Z`, mesas, sun: 0.2 + random() * 0.6 };
+	const clouds = Array.from({ length: 4 }, (_, i) => ({
+		x: i * 240 + between(4, 74),
+		y: between(8, 50),
+		scale: between(62, 128) / 100
+	}));
+	return { ridge: ridge + ` V150 H0Z`, mesas, clouds, sun: 0.45 + random() * 0.42 };
 }
