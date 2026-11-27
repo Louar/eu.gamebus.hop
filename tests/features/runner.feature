@@ -1,4 +1,8 @@
 Feature: Play and replay the desert runner
+  Scenario: The homepage keeps only the main poster title
+    Given I open standalone Hop
+    Then the extra homepage labels are absent
+
   Scenario: The desert scrolls opposite the obstacles
     Given I open standalone Hop
     When I start a run

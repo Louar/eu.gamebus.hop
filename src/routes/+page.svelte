@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale, overwriteGetLocale, setLocale } from '#lib/paraglide/runtime.js';
 	import { connectHost, type HostState, type InputMode } from '#lib/host.js';
@@ -35,6 +36,14 @@
 		announcement = $state('');
 	const active = $derived(phase === 'playing' || phase === 'paused' || phase === 'resuming');
 	const remaining = $derived(Math.max(0, Math.ceil(((host.waveEnd ?? now) - now) / 1000)));
+	const languages = [
+		{ value: 'en', label: 'English' },
+		{ value: 'nl', label: 'Nederlands' }
+	];
+	const modes = $derived([
+		{ value: 'tap', label: m.tap() },
+		{ value: 'clap', label: m.clap() }
+	]);
 	const errorText = $derived(
 		issue === 'denied'
 			? m.denied()
@@ -116,11 +125,13 @@
 		if (runMode === 'clap') listen(false);
 		else begin();
 	}
-	function selectMode(event: Event) {
+	function selectMode(value: string) {
+		if (value !== 'tap' && value !== 'clap') return;
 		leave();
-		bridge.selectMode((event.currentTarget as HTMLSelectElement).value as InputMode);
+		bridge.selectMode(value);
 	}
-	function changeLanguage(next: 'en' | 'nl') {
+	function changeLanguage(next: string) {
+		if (next !== 'en' && next !== 'nl') return;
 		locale = next;
 		document.documentElement.lang = next;
 		// Keep the mounted bridge and pending receipts, even if third-party cookies are blocked.
@@ -169,16 +180,23 @@
 						fill="#ffdb89"
 					/><circle cx="22" cy="8" r="2.5" fill="#f69a6b" />
 				</svg>
-				GAMEBUS <span>/</span> HOP
 			</div>
-			{#if !active}<select
-					class="language"
-					aria-label={m.language()}
-					value={locale}
-					onchange={(e) => changeLanguage(e.currentTarget.value as 'nl' | 'en')}
-				>
-					<option value="en">English</option><option value="nl">Nederlands</option>
-				</select>{/if}
+			{#if !active}
+				<Select.Root type="single" items={languages} value={locale} onValueChange={changeLanguage}>
+					<Select.Trigger aria-label={m.language()}>
+						<Select.Value />
+					</Select.Trigger>
+					<Select.Content>
+						<Select.Group>
+							{#each languages as language (language.value)}
+								<Select.Item value={language.value} label={language.label}>
+									{language.label}
+								</Select.Item>
+							{/each}
+						</Select.Group>
+					</Select.Content>
+				</Select.Root>
+			{/if}
 		</header>
 		<div role="status" class="sr-only">{announcement}</div>
 		{#if active}
@@ -217,11 +235,9 @@
 			<section class="poster" aria-labelledby="title">
 				<img class="landscape" src={desert} alt="" />
 				<div class="poster-text">
-					<p><span aria-hidden="true">01 /</span> {m.desert()}</p>
 					<h1 id="title">Hop<span>.</span></h1>
 				</div>
 				<img class="mascot" src={dino} alt="" />
-				<div class="trail-mark" aria-hidden="true"><b>01</b><i></i><span>◇</span></div>
 			</section>
 			<section class="controls" aria-label={m.mode()}>
 				{#if last !== null}<div class="last" data-testid="last-run">
@@ -236,15 +252,26 @@
 					{#if host.locked}<strong data-testid="active-mode">
 							{host.mode === 'tap' ? m.tap() : m.clap()}
 						</strong>
-					{:else}<select
-							id="mode"
-							data-testid="mode"
+					{:else}
+						<Select.Root
+							type="single"
+							items={modes}
 							value={host.mode}
-							onchange={selectMode}
+							onValueChange={selectMode}
 							disabled={!host.ready}
 						>
-							<option value="tap">{m.tap()}</option><option value="clap">{m.clap()}</option>
-						</select>{/if}
+							<Select.Trigger id="mode" data-testid="mode">
+								<Select.Value />
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Group>
+									{#each modes as mode (mode.value)}
+										<Select.Item value={mode.value} label={mode.label}>{mode.label}</Select.Item>
+									{/each}
+								</Select.Group>
+							</Select.Content>
+						</Select.Root>
+					{/if}
 				</div>
 				{#if host.invalidMode}<p>{m.invalid()}</p>{/if}
 				{#if issue}<p data-testid="mic-error" role="alert">{errorText}</p>{/if}
@@ -354,30 +381,12 @@
 	header {
 		margin-bottom: 1rem;
 	}
-	.wordmark,
-	.poster-text p {
-		font-size: 0.72rem;
-		font-weight: 850;
-		letter-spacing: 0.16em;
-	}
 	.wordmark svg {
 		width: 2rem;
 		height: 2rem;
 	}
-	.wordmark span,
 	.poster-text h1 span {
 		color: #b95127;
-	}
-	select {
-		font: inherit;
-		color: inherit;
-		border: 1px solid var(--border);
-		border-radius: 0.65rem;
-		background-color: var(--card);
-		padding: 0.4rem 2.2rem 0.4rem 0.7rem;
-	}
-	select.language {
-		font-size: 0.8rem;
 	}
 	.wave,
 	.last {
@@ -424,37 +433,6 @@
 		width: clamp(6.4rem, 25%, 15rem);
 		max-height: 85%;
 		object-fit: contain;
-	}
-	.poster-text p {
-		text-transform: uppercase;
-		display: flex;
-		align-items: center;
-		gap: 0.65rem;
-		font:
-			700 clamp(0.66rem, 1.4vw, 0.85rem) ui-monospace,
-			monospace;
-		letter-spacing: 0.14em;
-	}
-	.poster-text p span {
-		color: #8b4c34;
-	}
-	.trail-mark {
-		position: absolute;
-		bottom: 5%;
-		left: 5%;
-		right: 5%;
-		display: flex;
-		align-items: center;
-		gap: 0.65rem;
-		color: #fff0c6;
-		font:
-			700 0.72rem ui-monospace,
-			monospace;
-		letter-spacing: 0.15em;
-	}
-	.trail-mark i {
-		width: 4rem;
-		border-top: 2px dotted currentColor;
 	}
 	.poster::after {
 		content: '';

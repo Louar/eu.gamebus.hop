@@ -77,7 +77,7 @@ async function send(page: Page, packet: Envelope) {
 }
 
 const start = async (page: Page) => {
-	await id(page, 'play').click({ force: true });
+	await id(page, 'play').click();
 };
 const grounded = async (page: Page) => {
 	await expect(field(page)).toHaveAttribute('data-height', /^0(?:\.0+)?$/);
@@ -90,17 +90,26 @@ Given('I open standalone Hop', async ({ page, baseURL }) => {
 	await page.goto(new URL('?seed=42', baseURL).href);
 	await expect(id(page, 'play')).toBeEnabled();
 });
+Then('the extra homepage labels are absent', async ({ page }) => {
+	await expect(game(page).locator('header')).not.toContainText(/GAMEBUS|HOP/);
+	await expect(game(page).locator('.poster')).toHaveText('Hop.');
+	await expect(game(page).locator('.trail-mark, select')).toHaveCount(0);
+});
 Given('I open the clap link on a phone', async ({ page, baseURL }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await prepare(page);
 	await page.goto(new URL('?seed=42&inputMode=clap', baseURL).href);
 });
 Then('clap is selected but editable', async ({ page }) => {
-	await expect(id(page, 'mode')).toHaveValue('clap');
+	await expect(id(page, 'mode')).toContainText(/clap/i);
 	await expect(id(page, 'mode')).toBeEnabled();
 });
 When('I choose tap and start', async ({ page }) => {
-	await id(page, 'mode').selectOption('tap');
+	await id(page, 'mode').click();
+	await page.clock.runFor(200);
+	await game(page).getByRole('option', { name: /tap/i }).click();
+	await expect(id(page, 'mode')).toContainText(/tap/i);
+	await page.clock.runFor(200);
 	await start(page);
 });
 When('I start a run', async ({ page }) => start(page));
@@ -194,7 +203,8 @@ Then('microphone denial offers retry', async ({ page }) => {
 	await expect(id(page, 'play')).toHaveAccessibleName(/retry/i);
 });
 When('I select Dutch', async ({ page }) => {
-	await game(page).getByRole('combobox', { name: 'Language' }).selectOption('nl');
+	await game(page).getByRole('combobox', { name: 'Language' }).click();
+	await game(page).getByRole('option', { name: 'Nederlands' }).click();
 });
 Then('play and the page language are Dutch', async ({ page }) => {
 	await expect(game(page).locator('html')).toHaveAttribute('lang', 'nl');
@@ -267,7 +277,11 @@ const wave = (sec: number) =>
 	collection({ showcaseWave: { current: { end: new Date(now + sec * 1000).toISOString() } } });
 Given('a GameBus page sends only a wave deadline', async ({ page, baseURL }) => {
 	await embed(page, baseURL!, [wave(45)]);
-	await id(page, 'mode').selectOption('tap');
+	await id(page, 'mode').click();
+	await page.clock.runFor(200);
+	await game(page).getByRole('option', { name: /tap/i }).click();
+	await expect(id(page, 'mode')).toContainText(/tap/i);
+	await page.clock.runFor(200);
 });
 Then('only the countdown is visible', async ({ page }) => {
 	await expect(id(page, 'countdown')).toContainText('45');
