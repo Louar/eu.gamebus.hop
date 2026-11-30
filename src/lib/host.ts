@@ -120,6 +120,17 @@ export function connectHost(
 			.map((s) => s.trim())
 			.filter(Boolean)
 	);
+	const subdomainSuffixes = [...allowed].flatMap((entry) => {
+		const match = /^https:\/\/\*\.([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/i.exec(entry);
+		return match ? ['.' + match[1].toLowerCase()] : [];
+	});
+	function allowsOrigin(sender: string) {
+		if (!/^https?:\/\//.test(sender)) return false;
+		if (allowed.has(sender)) return true;
+		if (!sender.startsWith('https://') || !subdomainSuffixes.length) return false;
+		const url = new URL(sender);
+		return !url.port && subdomainSuffixes.some((suffix) => url.hostname.endsWith(suffix));
+	}
 	const link = new URL(window.location.href).searchParams.get('inputMode');
 	let origin: string | undefined;
 	let closed = false;
@@ -143,8 +154,7 @@ export function connectHost(
 		if (
 			closed ||
 			event.source !== parent ||
-			!/^https?:\/\//.test(event.origin) ||
-			!allowed.has(event.origin) ||
+			!allowsOrigin(event.origin) ||
 			(origin && origin !== event.origin)
 		)
 			return;

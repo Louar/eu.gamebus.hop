@@ -77,7 +77,7 @@ test('only the pinned parent can initialize or settle distinct collision receipt
 		changes = [];
 	let receive;
 	let timerId = 0;
-	const origin = 'https://core.example';
+	const origin = 'https://core.test.gamebus.eu';
 	const parent = { postMessage: (message, target) => writes.push({ message, target }) };
 	const fakeWindow = {
 		parent,
@@ -92,16 +92,32 @@ test('only the pinned parent can initialize or settle distinct collision receipt
 	};
 	Object.defineProperty(globalThis, 'window', { value: fakeWindow, configurable: true });
 	t.after(() => delete globalThis.window);
-	const host = connectHost((s) => changes.push(s), origin + ',https://other.example');
+	const host = connectHost(
+		(s) => changes.push(s),
+		'http://localhost:5173, https://*.gamebus.eu, https://other.example'
+	);
 	const send = (data, sender = origin, source = parent) =>
 		receive({ data, origin: sender, source });
 	const config = { type: 'INPUT_COLLECTIONS', data: { hop: { settings: { inputMode: 'tap' } } } };
 	assert.deepEqual(writes.shift(), { message: { type: 'IFRAME_READY' }, target: '*' });
 	send(config, origin, {});
 	send(config, 'https://bad.example');
+	for (const sender of [
+		'https://gamebus.eu',
+		'https://notgamebus.eu',
+		'https://gamebus.eu.example',
+		'http://core.gamebus.eu',
+		'https://core.gamebus.eu:8443',
+		'http://localhost:5174'
+	])
+		send(config, sender);
 	assert.equal(changes.at(-1).ready, false);
 	send(config);
 	assert.equal(changes.at(-1).ready, true);
+	send(
+		{ type: 'TASK', data: { configuration: { inputMode: 'clap' } } },
+		'https://other.gamebus.eu'
+	);
 	send({ type: 'TASK', data: { configuration: { inputMode: 'clap' } } }, 'https://other.example');
 	assert.equal(changes.at(-1).mode, 'tap');
 	send({ type: 'TASK', data: { configuration: { inputMode: 'clap' } } });
