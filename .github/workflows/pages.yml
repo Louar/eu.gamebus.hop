@@ -26,7 +26,7 @@ jobs:
       - run: npm run check
       - run: npm run build
         env:
-          VITE_GAMEBUS_ORIGINS: ${{ vars.VITE_GAMEBUS_ORIGINS }}
+          VITE_GAMEBUS_ORIGINS: ${{ vars.VITE_GAMEBUS_ORIGINS || secrets.VITE_GAMEBUS_ORIGINS || 'http://localhost:5173,https://gamebus.eu,https://*.gamebus.eu' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build
