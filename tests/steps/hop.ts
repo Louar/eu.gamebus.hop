@@ -274,7 +274,14 @@ Then('the empty standings are visible', async ({ page }) => {
 	await expect(id(page, 'standings')).toContainText(/no |empty/i);
 });
 const wave = (sec: number) =>
-	collection({ showcaseWave: { current: { end: new Date(now + sec * 1000).toISOString() } } });
+	collection({
+		hopGameInput: {
+			waves: {
+				end: new Date(now + sec * 1000).toISOString(),
+				nextStart: new Date(now + (sec + 60) * 1000).toISOString()
+			}
+		}
+	});
 Given('a GameBus page sends only a wave deadline', async ({ page, baseURL }) => {
 	await embed(page, baseURL!, [wave(45)]);
 	await id(page, 'mode').click();
@@ -285,6 +292,7 @@ Given('a GameBus page sends only a wave deadline', async ({ page, baseURL }) => 
 });
 Then('only the countdown is visible', async ({ page }) => {
 	await expect(id(page, 'countdown')).toContainText('45');
+	await expect(id(page, 'next-countdown')).toContainText('1m 45s');
 	await expect(id(page, 'standings')).toHaveCount(0);
 });
 When('the host extends the deadline', async ({ page }) => send(page, wave(75)));

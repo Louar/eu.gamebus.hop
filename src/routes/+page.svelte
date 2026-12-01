@@ -17,6 +17,7 @@
 		mode: 'tap',
 		invalidMode: false,
 		waveEnd: null,
+		nextStart: null,
 		standings: null
 	});
 	let bridge: ReturnType<typeof connectHost>;
@@ -35,7 +36,6 @@
 		generation = 0,
 		announcement = $state('');
 	const active = $derived(phase === 'playing' || phase === 'paused' || phase === 'resuming');
-	const remaining = $derived(Math.max(0, Math.ceil(((host.waveEnd ?? now) - now) / 1000)));
 	const languages = [
 		{ value: 'en', label: 'English' },
 		{ value: 'nl', label: 'Nederlands' }
@@ -222,16 +222,20 @@
 					<Button variant="outline" onclick={leave}>{m.end_run()}</Button>
 				</div>{/if}
 		{:else}
-			{#if host.waveEnd !== null}<div class="wave" data-testid="countdown">
-					<span>{m.wave()}</span><b>
-						{m.remaining({
-							d: Math.floor(remaining / 86400),
-							h: Math.floor(remaining / 3600) % 24,
-							m: Math.floor(remaining / 60) % 60,
-							s: remaining % 60
-						})}
-					</b>
-				</div>{/if}
+			{#each [{ id: 'countdown', label: m.wave(), at: host.waveEnd }, { id: 'next-countdown', label: m.nextWave(), at: host.nextStart }] as timer (timer.id)}
+				{#if timer.at !== null}
+					{@const remaining = Math.max(0, Math.ceil((timer.at - now) / 1000))}
+					<div class="wave" data-testid={timer.id}>
+						<span>{timer.label}</span><b>
+							{m.remaining({
+								d: Math.floor(remaining / 86400),
+								h: Math.floor(remaining / 3600) % 24,
+								m: Math.floor(remaining / 60) % 60,
+								s: remaining % 60
+							})}
+						</b>
+					</div>{/if}
+			{/each}
 			<section class="poster" aria-labelledby="title">
 				<img class="landscape" src={desert} alt="" />
 				<div class="poster-text">

@@ -84,6 +84,11 @@ test('only the pinned parent can initialize or settle distinct collision receipt
 		location: { href: 'https://hop.example/?inputMode=clap' },
 		addEventListener: (_, cb) => (receive = cb),
 		removeEventListener: () => (receive = null),
+		setInterval: (cb) => {
+			timers.set(++timerId, cb);
+			return timerId;
+		},
+		clearInterval: (id) => timers.delete(id),
 		setTimeout: (cb) => {
 			timers.set(++timerId, cb);
 			return timerId;
@@ -112,6 +117,28 @@ test('only the pinned parent can initialize or settle distinct collision receipt
 	])
 		send(config, sender);
 	assert.equal(changes.at(-1).ready, false);
+	[...timers.values()][0]();
+	assert.deepEqual(writes.shift(), { message: { type: 'IFRAME_READY' }, target: '*' });
+	send({
+		type: 'INPUT_COLLECTIONS',
+		data: {
+			hopGameInput: {
+				members: [{ id: 'm', firstName: 'Sam' }],
+				scores: [
+					{ participantId: 'b', bestScore: 0 },
+					{ participantId: 'a', bestScore: 9 }
+				]
+			}
+		}
+	});
+	assert.equal(timers.size, 0);
+	assert.deepEqual(
+		changes.at(-1).standings.map((row) => [row.anonymousNumber, row.rank, row.bestScore]),
+		[
+			[1, 1, 9],
+			[2, 2, 0]
+		]
+	);
 	send(config);
 	assert.equal(changes.at(-1).ready, true);
 	send(

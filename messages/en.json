@@ -4,6 +4,7 @@
 	"tagline": "One jump, one cactus, one point.",
 	"language": "Language",
 	"wave": "Wave ends in",
+	"nextWave": "Next wave starts in",
 	"remaining": "{d}d {h}h {m}m {s}s",
 	"mode": "Jump control",
 	"tap": "Tap or keyboard",

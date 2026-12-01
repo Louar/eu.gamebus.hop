@@ -47,6 +47,8 @@ Do not set `appPageId` alongside a task URL. Task hosts deliver the task object 
 
 ## Inputs and projections
 
+The v4 showcase page links one collection, `hopGameInput`. Hop displays `waves.end` and `waves.nextStart` as separate countdowns and ranks the `scores` array (`{participantId, bestScore}`). Scores use user IDs, whereas `members` uses membership IDs. Hop therefore labels score rows with participant numbers, not guessed names. If only `members` is available, Hop shows the visible roster without scores. For named scores, the host must supply a joined projection such as the alternative `gameStandings.rows` contract below.
+
 Create each named collection (`POST /api/input-collections`, body e.g. `{"key":"showcaseWave"}`). Add its individual requests (`POST /api/input-collections/<id>/input-requests`, e.g. `{"key":"current","endpoint":"<participant-readable-wave-projection>","doFailOnError":false,"doFailOnEmpty":false}`). The resolver GETs each endpoint in **Core's** session and uses the **whole JSON body** if the media type includes `application/json`, else plain text. It does not unwrap `data`, extract a JSON path, or join other items. It omits failed optional items; an empty JSON array is a value, not an absent collection.
 
 | Collection key                | Request key | Endpoint response (Hop contract)                                                                                                                                                 |
@@ -113,7 +115,7 @@ On confirmed commit the host must reply to the exact iframe origin:
 }
 ```
 
-Use `success:false` on rejection. Each collision has a separate request ID and receipt, so an older reply cannot change the active run. Hop never retries an uncertain create, ignores unknown/expired replies, and closes pending receipts after 30 seconds or on unmount. Hop does not send `IFRAME_READY` again, poll Core, or synthesize a refresh request.
+Use `success:false` on rejection. Each collision has a separate request ID and receipt, so an older reply cannot change the active run. Hop never retries an uncertain create, ignores unknown/expired replies, and closes pending receipts after 30 seconds or on unmount. Hop repeats `IFRAME_READY` until the initial collections arrive, not as a standings refresh request.
 
 ## Host changes for live results
 

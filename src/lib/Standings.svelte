@@ -17,18 +17,21 @@
 			</thead>
 			<tbody>
 				{#each rows as row (row.participantId)}
+					{@const name = row.anonymousNumber
+						? `${m.player()} ${row.anonymousNumber}`
+						: row.displayName}
 					<tr class:current={row.isCurrentUser}>
 						<td>{row.rank ?? '—'}</td><th scope="row">
 							<div class="member">
 								<span class="avatar" aria-hidden="true">
-									{row.displayName
+									{name
 										.trim()
 										.split(/\s+/)
 										.slice(0, 2)
 										.map((part) => part[0])
 										.join('')
 										.toUpperCase()}
-								</span><span class="name">{row.displayName}</span>{#if row.isCurrentUser}
+								</span><span class="name">{name}</span>{#if row.isCurrentUser}
 									<small>{m.you()}</small>{/if}
 							</div>
 						</th><td>{row.bestScore ?? '—'}</td>

@@ -4,6 +4,7 @@
 	"tagline": "Eén sprong, één cactus, één punt.",
 	"language": "Taal",
 	"wave": "De wave eindigt over",
+	"nextWave": "De volgende wave begint over",
 	"remaining": "{d}d {h}u {m}m {s}s",
 	"mode": "Springen met",
 	"tap": "Tikken of toetsenbord",

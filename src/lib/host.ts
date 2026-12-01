@@ -2,6 +2,7 @@ export type InputMode = 'tap' | 'clap';
 export type Standing = {
 	participantId: string;
 	displayName: string;
+	anonymousNumber?: number;
 	bestScore: number | null;
 	rank: number | null;
 	isCurrentUser: boolean;
@@ -12,6 +13,7 @@ export type HostState = {
 	locked: boolean;
 	invalidMode: boolean;
 	waveEnd: number | null;
+	nextStart: number | null;
 	standings: Standing[] | null;
 };
 
@@ -106,6 +108,23 @@ export function rankStandings(collection: unknown): Standing[] | null {
 	return ranked;
 }
 
+function showcaseStandings({ scores, members }: Record<string, unknown>) {
+	if (!Array.isArray(scores)) return rankStandings({ roster: members });
+	// The score projection uses user IDs, not membership IDs. Number its participants
+	// by ID, independent of score or response order, rather than guessing roster names.
+	const rows = scores.map((raw) => {
+		const { participantId, bestScore } = record(raw);
+		return { participantId, bestScore };
+	});
+	const ranked = rankStandings({ rows })!;
+	[...ranked]
+		.sort((a, b) => compare(a.participantId, b.participantId))
+		.forEach((row, i) => {
+			row.anonymousNumber = i + 1;
+		});
+	return ranked;
+}
+
 export function connectHost(
 	onChange: (state: HostState) => void,
 	originList: string = typeof import.meta.env.VITE_GAMEBUS_ORIGINS === 'string'
@@ -139,6 +158,8 @@ export function connectHost(
 	let settingsMode: unknown;
 	let choice: InputMode | undefined;
 	let waveEnd: number | null = null;
+	let nextStart: number | null = null;
+	let readyTimer: number | undefined;
 	let standings: Standing[] | null = null;
 	const pending = new Map<string, (activityId: string | null) => void>();
 
@@ -147,6 +168,7 @@ export function connectHost(
 			ready: !embedded || collectionsReceived || isMode(taskMode),
 			...resolveMode(taskMode, settingsMode, link, choice),
 			waveEnd,
+			nextStart,
 			standings
 		});
 	}
@@ -166,9 +188,17 @@ export function connectHost(
 			if (message.type === 'TASK') taskMode = record(data.configuration).inputMode;
 			else {
 				collectionsReceived = true;
+				window.clearInterval(readyTimer);
 				settingsMode = record(record(data.hop).settings).inputMode;
-				waveEnd = waveInstant(record(record(data.showcaseWave).current).end);
-				standings = rankStandings(data.gameStandings);
+				const showcase = record(data.hopGameInput);
+				const waves =
+					'hopGameInput' in data
+						? record(showcase.waves)
+						: record(record(data.showcaseWave).current);
+				waveEnd = waveInstant(waves.end);
+				nextStart = waveInstant(waves.nextStart);
+				standings =
+					'hopGameInput' in data ? showcaseStandings(showcase) : rankStandings(data.gameStandings);
 			}
 			publish();
 		} else if (
@@ -184,7 +214,10 @@ export function connectHost(
 	}
 	if (embedded) {
 		window.addEventListener('message', receive);
-		parent.postMessage({ type: 'IFRAME_READY' }, '*');
+		const signalReady = () => parent.postMessage({ type: 'IFRAME_READY' }, '*');
+		// Core can reset readiness on iframe load, after Hop has mounted.
+		readyTimer = window.setInterval(signalReady, 1000);
+		signalReady();
 	}
 	publish();
 	return {
@@ -229,6 +262,7 @@ export function connectHost(
 		},
 		destroy() {
 			closed = true;
+			window.clearInterval(readyTimer);
 			window.removeEventListener('message', receive);
 			for (const settle of pending.values()) settle(null);
 		}
