@@ -21,9 +21,11 @@ Feature: Run inside a GameBus iframe
     And the mode warning is visible
 
   Scenario: Host roster and scores produce competition standings
-    Given a GameBus page sends only a roster and accepted scores
+    Given the showcase sends visible group members and their scores in a different order
     Then Noor and Sam tie on nine, Bo has zero and Alex is unplayed
     And no countdown is shown
+    When the showcase refreshes the scores without visible members
+    Then the ranked scores remain visible with participant numbers instead of names
     When the host sends an empty roster
     Then the empty standings are visible
 

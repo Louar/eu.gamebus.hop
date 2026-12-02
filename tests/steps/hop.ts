@@ -241,21 +241,24 @@ Then('the mode warning is visible', async ({ page }) => {
 		game(page).getByText(/invalid|unsupported|unrecogni|unknown|not supported/i)
 	).toBeVisible();
 });
-Given('a GameBus page sends only a roster and accepted scores', async ({ page, baseURL }) => {
-	const roster = ['Sam', 'Noor', 'Bo', 'Alex'].map((name, i) => ({ id: i + 1, name }));
-	const runs = [
-		[1, 4],
-		[1, 9],
-		[1, 6],
-		[2, 9],
-		[3, 0],
-		[99, 100]
-	].map(([participantId, obstacleCount]) => ({ participantId, waveId: 'W', obstacleCount }));
-	runs.push({ participantId: 4, waveId: 'old', obstacleCount: 100 });
-	await embed(page, baseURL!, [
-		collection({ gameStandings: { roster, scores: { waveId: 'W', runs } } })
-	]);
-});
+const showcaseScores = [
+	{ participantId: 'user-c', membershipId: 'member-bo', bestScore: 0 },
+	{ participantId: 'user-a', membershipId: 'member-alex', bestScore: null },
+	{ participantId: 'user-d', membershipId: 'member-noor', bestScore: 9 },
+	{ participantId: 'user-b', membershipId: 'member-sam', bestScore: 9 }
+];
+Given(
+	'the showcase sends visible group members and their scores in a different order',
+	async ({ page, baseURL }) => {
+		const members = ['Sam', 'Noor', 'Bo', 'Alex'].map((firstName) => ({
+			id: `member-${firstName.toLowerCase()}`,
+			firstName
+		}));
+		await embed(page, baseURL!, [
+			collection({ hopGameInput: { members, scores: showcaseScores } })
+		]);
+	}
+);
 Then('Noor and Sam tie on nine, Bo has zero and Alex is unplayed', async ({ page }) => {
 	const board = id(page, 'standings');
 	const rows = board.locator('tbody tr, li');
@@ -266,8 +269,23 @@ Then('Noor and Sam tie on nine, Bo has zero and Alex is unplayed', async ({ page
 Then('no countdown is shown', async ({ page }) => {
 	await expect(id(page, 'countdown')).toHaveCount(0);
 });
+When('the showcase refreshes the scores without visible members', async ({ page }) =>
+	send(page, collection({ hopGameInput: { scores: [...showcaseScores].reverse() } }))
+);
+Then(
+	'the ranked scores remain visible with participant numbers instead of names',
+	async ({ page }) => {
+		const rows = id(page, 'standings').locator('tbody tr');
+		await expect(rows).toHaveText([
+			/1.*Participant 2.*9/s,
+			/1.*Participant 4.*9/s,
+			/3.*Participant 3.*0/s,
+			/—.*Participant 1.*—/s
+		]);
+	}
+);
 When('the host sends an empty roster', async ({ page }) =>
-	send(page, collection({ gameStandings: { rows: [] } }))
+	send(page, collection({ hopGameInput: { members: [] } }))
 );
 Then('the empty standings are visible', async ({ page }) => {
 	await expect(id(page, 'standings')).toBeVisible();

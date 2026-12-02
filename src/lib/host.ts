@@ -61,7 +61,17 @@ const validScore = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export function rankStandings(collection: unknown): Standing[] | null {
+function memberName(row: Record<string, unknown>) {
+	return (
+		row.name ??
+		[row.firstName, row.lastName]
+			.filter((n) => typeof n === 'string')
+			.join(' ')
+			.trim()
+	);
+}
+
+export function rankStandings(collection: unknown, numberUnnamed = false): Standing[] | null {
 	const { rows, roster, scores } = record(collection);
 	const projected = Array.isArray(rows);
 	const members = projected ? rows : roster;
@@ -71,16 +81,11 @@ export function rankStandings(collection: unknown): Standing[] | null {
 		const row = record(raw);
 		const participantId = id(projected ? row.participantId : row.id);
 		if (!participantId || byId.has(participantId)) continue;
-		const name = projected
-			? row.displayName
-			: (row.name ??
-				[row.firstName, row.lastName]
-					.filter((n) => typeof n === 'string')
-					.join(' ')
-					.trim());
+		const name = projected ? row.displayName : memberName(row);
 		byId.set(participantId, {
 			participantId,
-			displayName: typeof name === 'string' && name.trim() ? name.trim() : participantId,
+			displayName:
+				(typeof name === 'string' && name.trim()) || (numberUnnamed ? '' : participantId),
 			bestScore: projected && validScore(row.bestScore) ? row.bestScore : null,
 			isCurrentUser: row.isCurrentUser === true,
 			rank: null
@@ -94,6 +99,12 @@ export function rankStandings(collection: unknown): Standing[] | null {
 			const member = byId.get(id(run.participantId) ?? '');
 			if (member) member.bestScore = Math.max(member.bestScore ?? 0, run.obstacleCount);
 		}
+	}
+	if (numberUnnamed) {
+		[...byId.keys()].sort(compare).forEach((key, i) => {
+			const row = byId.get(key)!;
+			if (!row.displayName) row.anonymousNumber = i + 1;
+		});
 	}
 	const ranked = [...byId.values()].sort(
 		(a, b) =>
@@ -110,19 +121,19 @@ export function rankStandings(collection: unknown): Standing[] | null {
 
 function showcaseStandings({ scores, members }: Record<string, unknown>) {
 	if (!Array.isArray(scores)) return rankStandings({ roster: members });
-	// The score projection uses user IDs, not membership IDs. Number its participants
-	// by ID, independent of score or response order, rather than guessing roster names.
+	const names = new Map<string, unknown>();
+	if (Array.isArray(members)) {
+		for (const raw of members) {
+			const member = record(raw);
+			const membershipId = id(member.id);
+			if (membershipId) names.set(membershipId, memberName(member));
+		}
+	}
 	const rows = scores.map((raw) => {
-		const { participantId, bestScore } = record(raw);
-		return { participantId, bestScore };
+		const { participantId, membershipId, bestScore } = record(raw);
+		return { participantId, bestScore, displayName: names.get(id(membershipId) ?? '') };
 	});
-	const ranked = rankStandings({ rows })!;
-	[...ranked]
-		.sort((a, b) => compare(a.participantId, b.participantId))
-		.forEach((row, i) => {
-			row.anonymousNumber = i + 1;
-		});
-	return ranked;
+	return rankStandings({ rows }, true);
 }
 
 export function connectHost(
