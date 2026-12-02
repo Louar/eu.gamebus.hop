@@ -191,12 +191,16 @@ export function connectHost(
 				window.clearInterval(readyTimer);
 				settingsMode = record(record(data.hop).settings).inputMode;
 				const showcase = record(data.hopGameInput);
-				const waves =
-					'hopGameInput' in data
-						? record(showcase.waves)
-						: record(record(data.showcaseWave).current);
-				waveEnd = waveInstant(waves.end);
-				nextStart = waveInstant(waves.nextStart);
+				const waves = 'hopGameInput' in data ? showcase.waves : record(data.showcaseWave).current;
+				if (Array.isArray(waves)) {
+					const rows = waves.map(record);
+					waveEnd = waveInstant(rows.find((row) => row.order === 2)?.end);
+					nextStart = waveInstant(rows.find((row) => row.order === 3)?.start);
+				} else {
+					const projection = record(waves);
+					waveEnd = waveInstant(projection.end);
+					nextStart = waveInstant(projection.nextStart);
+				}
 				standings =
 					'hopGameInput' in data ? showcaseStandings(showcase) : rankStandings(data.gameStandings);
 			}

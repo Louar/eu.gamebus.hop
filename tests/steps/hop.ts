@@ -276,10 +276,11 @@ Then('the empty standings are visible', async ({ page }) => {
 const wave = (sec: number) =>
 	collection({
 		hopGameInput: {
-			waves: {
-				end: new Date(now + sec * 1000).toISOString(),
-				nextStart: new Date(now + (sec + 60) * 1000).toISOString()
-			}
+			waves: [
+				{ order: 3, start: new Date(now + (sec + 60) * 1000).toISOString() },
+				{ order: 1, end: new Date(now + 86400000).toISOString() },
+				{ order: 2, end: new Date(now + sec * 1000).toISOString() }
+			]
 		}
 	});
 Given('a GameBus page sends only a wave deadline', async ({ page, baseURL }) => {
