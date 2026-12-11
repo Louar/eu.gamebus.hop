@@ -7,6 +7,16 @@ Feature: Run inside a GameBus iframe
       | before |
       | after  |
 
+  Scenario: A saved score updates the leaderboard without starting another run
+    Given the showcase sends visible group members and their scores in a different order
+    When I start a run
+    And I clear 4 cacti
+    And I let the next cactus hit me
+    Then the host receives a create for 4
+    When the showcase returns updated scores with the saved run
+    Then the leaderboard shows the runner's new score of 4 at the correct rank
+    And the result is 4 and replay has focus
+
   Scenario: Permission policy prevents clap capture in a locked task
     Given the host locks clap without delegating the microphone
     When I start a run

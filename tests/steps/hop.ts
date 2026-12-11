@@ -241,6 +241,10 @@ Then('the mode warning is visible', async ({ page }) => {
 		game(page).getByText(/invalid|unsupported|unrecogni|unknown|not supported/i)
 	).toBeVisible();
 });
+const showcaseMembers = ['Sam', 'Noor', 'Bo', 'Alex'].map((firstName) => ({
+	id: `member-${firstName.toLowerCase()}`,
+	firstName
+}));
 const showcaseScores = [
 	{ participantId: 'user-c', membershipId: 'member-bo', bestScore: 0 },
 	{ participantId: 'user-a', membershipId: 'member-alex', bestScore: null },
@@ -250,12 +254,9 @@ const showcaseScores = [
 Given(
 	'the showcase sends visible group members and their scores in a different order',
 	async ({ page, baseURL }) => {
-		const members = ['Sam', 'Noor', 'Bo', 'Alex'].map((firstName) => ({
-			id: `member-${firstName.toLowerCase()}`,
-			firstName
-		}));
 		await embed(page, baseURL!, [
-			collection({ hopGameInput: { members, scores: showcaseScores } })
+			task('tap'),
+			collection({ hopGameInput: { members: showcaseMembers, scores: showcaseScores } })
 		]);
 	}
 );
@@ -271,6 +272,33 @@ Then('no countdown is shown', async ({ page }) => {
 });
 When('the showcase refreshes the scores without visible members', async ({ page }) =>
 	send(page, collection({ hopGameInput: { scores: [...showcaseScores].reverse() } }))
+);
+When('the showcase returns updated scores with the saved run', async ({ page }) => {
+	const [run] = await writes(page);
+	await send(page, receipt(run, true));
+	const scores = showcaseScores.map((row) =>
+		row.membershipId === 'member-alex' ? { ...row, bestScore: 4 } : row
+	);
+	await send(page, collection({ hopGameInput: { members: showcaseMembers, scores } }));
+});
+Then(
+	"the leaderboard shows the runner's new score of {int} at the correct rank",
+	async ({ page }, score: number) => {
+		const board = id(page, 'standings').getByRole('table');
+		await expect(board).toBeVisible();
+		await expect(board.getByRole('rowheader')).toHaveText([/Noor$/, /Sam$/, /Alex$/, /Bo$/]);
+		await expect(board.getByRole('cell')).toHaveText([
+			'1',
+			'9',
+			'1',
+			'9',
+			'3',
+			String(score),
+			'4',
+			'0'
+		]);
+		expect(await writes(page)).toHaveLength(1);
+	}
 );
 Then(
 	'the ranked scores remain visible with participant numbers instead of names',
